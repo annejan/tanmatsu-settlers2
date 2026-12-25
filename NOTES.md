@@ -97,6 +97,9 @@ click to the lobby: the engine copied the file and packed it with bzip2 in the s
 Build 5 (7fccb03): the lobby comes at once (longest stop 0.4 s), then 12 s until the game runs. The first Roman
 mission starts with `campaign.txt`: the diary, then the map, 30 pictures a second, 20.7 MB of PSRAM free.
 The runs left things on the card: savegames a1, big1, big2 and test1, and the building help is switched on.
+First playtest by the human (2026-12-25, build 5, crc32 0xc489c4f6): "Music, sound, USB mouse, badge keyboard all work
+fine .. no flashes", then "awesome . . all works". The human asked how to get to the menu: M, F5 and Alt + Q are not
+obvious. The app package is now on the card too, in /sd/apps/com.annejan.settlers2 (the debug build).
 
 ## Lessons for the skill
 - s25client gives every map and savegame from its own server to its own client: a copy to `MAPS`, bzip2 in both. On the

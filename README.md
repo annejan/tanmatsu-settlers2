@@ -6,9 +6,10 @@ the [Tanmatsu](https://tanmatsu.cloud) badge (ESP32-P4, 32 MB PSRAM, 800x480,
 no GPU). Return to the Roots is a free engine for the game. It needs the data
 of the original game.
 
-**Status: it runs on the badge. No person has played it yet.** Scripts on the
-badge have gone through the menus, played for some minutes, saved and loaded,
-without sound. The pictures of these runs looked right. Measured there:
+**Status: it runs on the badge.** In the first playtest by a person
+(2026-12-25) the music, the sounds, a USB mouse and the keyboard of the badge
+worked, and the screen did not flash. Scripts on the badge have gone through
+the menus, played for some minutes, saved and loaded. Measured there:
 
 | | Thor's Island, 64x64, one easy computer player | Through the Desert, 240x192, six |
 |---|---|---|
@@ -20,8 +21,7 @@ without sound. The pictures of these runs looked right. Measured there:
 The game reaches its menu in 6 seconds. The menus make 14 to 30 pictures a
 second.
 
-Not tried yet: how the sound and the music sound, the keyboard, a USB mouse,
-a whole mission, long games.
+Not tried yet: a whole mission, long games.
 
 You need your own copy of the game. The app and this repository contain no
 game data.
@@ -105,7 +105,8 @@ Settings, savegames and logs go into `/settlers2/user`.
 ## Controls
 
 These come from the source (`components/s25rttr/port/badge/s2_keys.cpp`,
-`s2_input.cpp`). Nobody has tried them on a badge yet.
+`s2_input.cpp`). The keyboard and a USB mouse work on the badge. Not every key
+in these tables was tried.
 
 | Key | Does |
 |---|---|
