@@ -100,6 +100,8 @@ The runs left things on the card: savegames a1, big1, big2 and test1, and the bu
 First playtest by the human (2026-12-25, build 5, crc32 0xc489c4f6): "Music, sound, USB mouse, badge keyboard all work
 fine .. no flashes", then "awesome . . all works". The human asked how to get to the menu: M, F5 and Alt + Q are not
 obvious. The app package is now on the card too, in /sd/apps/com.annejan.settlers2 (the debug build).
+Release build of 7693bea (2,882,816 bytes, 44 pages): installed in AppFS and /sd/apps, starts and reaches the menu. The
+human: "perfect", then "tiem for release".
 
 On 2026-12-25 the history was rewritten once, before any push, to take folder paths of the PC out of old scout reports.
 The commit ids in this file are the new ones.

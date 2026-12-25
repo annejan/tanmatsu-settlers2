@@ -9,7 +9,8 @@ of the original game.
 **Status: it runs on the badge.** In the first playtest by a person
 (2026-12-25) the music, the sounds, a USB mouse and the keyboard of the badge
 worked, and the screen did not flash. Scripts on the badge have gone through
-the menus, played for some minutes, saved and loaded. Measured there:
+the menus, started the first Roman mission, played for some minutes, saved and
+loaded. Measured there:
 
 | | Thor's Island, 64x64, one easy computer player | Through the Desert, 240x192, six |
 |---|---|---|
@@ -121,7 +122,7 @@ in these tables was tried.
 | Backspace, Fn + Backspace | Backspace, Delete |
 | F1 | show the pictures a second |
 | F2 | save the game |
-| F5, F6 | F12 (options in a game), F10 (settings) |
+| F5, F6 | F12 (in a game: sound, save, end the game), F10 (settings) |
 | Fn + F1 to F6 | F7 to F12: F8 the list of keys, F9 the readme, F11 the music |
 | Volume keys | volume |
 | Power button | in a game: ask, and press again within 10 seconds to leave without saving; in a menu: leave |
