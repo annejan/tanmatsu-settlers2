@@ -1,31 +1,37 @@
+// Copyright (C) 2005 - 2021 Settlers Freaks (sf-team at siedler25.org)
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Changed for the Tanmatsu: see OpenMemoryStream.h
+
 #include "OpenMemoryStream.h"
-#include "libsiedler2/ErrorCodes.h"
-#include <cstdio>
-#include <new>
+#include "ErrorCodes.h"
+#include <cerrno>
+
 namespace libsiedler2 {
 int openMemoryStream(const boost::filesystem::path& filepath, MMStream& stream)
 {
     if(filepath.empty())
         return ErrorCode::INVALID_BUFFER;
-    return stream.open(filepath) ? ErrorCode::NONE : ErrorCode::FILE_NOT_FOUND;
+    if(stream.open(filepath))
+        return ErrorCode::NONE;
+    return errno == ENOENT || errno == ENOTDIR ? ErrorCode::FILE_NOT_FOUND : ErrorCode::FILE_NOT_ACCESSIBLE;
 }
+
 bool MMStream::open(const boost::filesystem::path& filepath)
 {
-    FILE* f = fopen(filepath.c_str(), "rb");
-    if(!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    std::unique_ptr<char[]> m(n >= 0 ? new(std::nothrow) char[n + 1] : nullptr);
-    const bool ok = m && fread(m.get(), 1, n, f) == size_t(n);
-    fclose(f);
-    if(ok)
+    size_t size;
+    S2FileData data = s2ReadFile(filepath.c_str(), size);
+    if(!data)
     {
-        buf_.set(std::move(m), n);
-        clear();
-    } else
+        const int err = errno;
         setstate(failbit);
-    return ok;
+        errno = err;
+        return false;
+    }
+    buf_.set(std::move(data), size);
+    clear();
+    return true;
 }
 } // namespace libsiedler2

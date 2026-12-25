@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // kaguya only prints the name: the mangled one will do. Saves the demangler.
 #include <cstdlib>
 #include <cstring>

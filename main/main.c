@@ -2,20 +2,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Settlers II (Return to the Roots) for the Tanmatsu: brings up the
-// badge, reports a crash of the previous run, finds the game data on the SD
-// card and hands over to the game (components/s25rttr). From
-// tanmatsu-homm2's main.c (f7dba7e).
+// badge, reports a crash of the previous run and hands over to the game
+// (components/s25rttr/port/badge), which looks for its data on the SD card.
+// From tanmatsu-homm2's main.c (f7dba7e).
 //
 // The order is the port kit's (examples/minimal/main/main.c): the crash
 // record first, then the SD log, the build stamp and the report. A run after
-// a crash only reports it and goes back to the launcher. The screens are
-// tanmatsu-shadowwarrior's (main/main.c, 11e5f4c): a message closes on a key
-// press only.
+// a crash only reports it and goes back to the launcher.
 
 #include <stdio.h>
-#include <string.h>
 #include <sys/stat.h>
-#include <unistd.h>
 
 #include "bsp/device.h"
 #include "bsp/display.h"
@@ -23,83 +19,54 @@
 #include "bsp/storage.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "s2_tanmatsu.h"
 #include "nvs_flash.h"
-#include "pax_fonts.h"
-#include "pax_gfx.h"
-#include "pax_text.h"
+#include "s2_tanmatsu.h"
 #include "tpk_crashlog.h"
 #include "tpk_sdlog.h"
 
 static const char TAG[] = "main";
 
-// A picture as large as the panel, turned the way the panel is, with the
-// title on it. Only before the game owns the display.
-static bool screen_begin(pax_buf_t* fb, size_t* h_res, size_t* v_res) {
-    bsp_display_color_format_t format = 0;
-    bsp_display_endianness_t   endian = 0;
-    if (bsp_display_get_parameters(h_res, v_res, &format, &endian) != ESP_OK) {
-        return false;
-    }
-    pax_buf_init(fb, NULL, *h_res, *v_res, PAX_BUF_16_565RGB);
-    pax_buf_reversed(fb, endian == BSP_DISPLAY_ENDIAN_BIG);
-    switch (bsp_display_get_default_rotation()) {
-        case BSP_DISPLAY_ROTATION_90:
-            pax_buf_set_orientation(fb, PAX_O_ROT_CCW);
-            break;
-        case BSP_DISPLAY_ROTATION_180:
-            pax_buf_set_orientation(fb, PAX_O_ROT_HALF);
-            break;
-        case BSP_DISPLAY_ROTATION_270:
-            pax_buf_set_orientation(fb, PAX_O_ROT_CW);
-            break;
-        default:
-            break;
-    }
-    pax_background(fb, 0xFF000000);
-    pax_draw_text(fb, 0xFFD0A040, pax_font_sky_mono, 24, 48, 40, "The Settlers II (Return to the Roots)");
-    return true;
-}
+// The engine has 3 files open at most and one folder that it lists. The log
+// and the music come on top (docs/scout/platform.md, 7).
+#define MAX_FILES 8
 
-static void screen_end(pax_buf_t* fb, size_t h_res, size_t v_res, const char* footer) {
-    pax_draw_text(fb, 0xFFA0A0A0, pax_font_sky_mono, 16, 48, pax_buf_get_height(fb) - 56, footer);
-    bsp_display_blit(0, 0, h_res, v_res, pax_buf_get_pixels(fb));
-    bsp_display_wait(UINT32_MAX);
-    pax_buf_destroy(fb);
-}
-
-static void show_screen(const char* message, const char* footer) {
-    pax_buf_t fb    = {0};
-    size_t    h_res = 0, v_res = 0;
-    if (screen_begin(&fb, &h_res, &v_res)) {
-        pax_draw_text(&fb, 0xFFFFFFFF, pax_font_sky_mono, 16, 48, 80, message);
-        screen_end(&fb, h_res, v_res, footer);
-    }
-}
+// A debug build must not wait for a player who is not there: the badge would
+// stay out of reach of badgelink.
+#ifdef S2_RELEASE
+#define MESSAGE_SECONDS 0  // until a key goes down
+#else
+#define MESSAGE_SECONDS 20
+#endif
 
 // Shows a message until a key goes down, then returns to the launcher.
 static void fatal_message(const char* message) {
     ESP_LOGE(TAG, "%s", message);
     tpk_sdlog_flush();
-    show_screen(message, "Press any key to return to the launcher");
+    s2_screen_show(message, "Press any key to return to the launcher");
     QueueHandle_t queue = NULL;
     if (bsp_input_get_queue(&queue) == ESP_OK) {
         // A key that was down when the game stopped is released about now:
         // that is not an answer. A mouse sends no scancodes.
         vTaskDelay(pdMS_TO_TICKS(500));
         xQueueReset(queue);
-        bsp_input_event_t event;
-        while (xQueueReceive(queue, &event, portMAX_DELAY) == pdTRUE) {
-            if (event.type == INPUT_EVENT_TYPE_SCANCODE &&
-                (event.args_scancode.scancode & BSP_INPUT_SCANCODE_RELEASE_MODIFIER) == 0) {
+        const int64_t start = esp_timer_get_time();
+        while (MESSAGE_SECONDS == 0 || esp_timer_get_time() - start < MESSAGE_SECONDS * 1000000LL) {
+            bsp_input_event_t event;
+            if (xQueueReceive(queue, &event, pdMS_TO_TICKS(500)) != pdTRUE) {
+                continue;
+            }
+            if ((event.type == INPUT_EVENT_TYPE_SCANCODE &&
+                 (event.args_scancode.scancode & BSP_INPUT_SCANCODE_RELEASE_MODIFIER) == 0) ||
+                (event.type == INPUT_EVENT_TYPE_ACTION && event.args_action.type == BSP_INPUT_ACTION_TYPE_POWER_BUTTON &&
+                 event.args_action.state)) {
                 break;
             }
         }
     }
-    tpk_sdlog_stop();
-    bsp_device_restart_to_launcher();
+    s2_tanmatsu_quit();
 }
 
 // The BSP owns the SD card. A card that was busy in the launcher a moment ago
@@ -107,7 +74,7 @@ static void fatal_message(const char* message) {
 static esp_err_t mount_sd_card(void) {
     esp_err_t err = ESP_FAIL;
     for (int attempt = 0; attempt < 3; attempt++) {
-        err = bsp_storage_mount(BSP_STORAGE_TYPE_SDCARD, S2_SD_MOUNT);
+        err = bsp_storage_mount_advanced(BSP_STORAGE_TYPE_SDCARD, S2_SD_MOUNT, MAX_FILES, false);
         if (err == ESP_OK) {
             return ESP_OK;
         }
@@ -117,13 +84,14 @@ static esp_err_t mount_sd_card(void) {
     return err;
 }
 
-static bool exists(const char* path) {
-    struct stat st;
-    return stat(path, &st) == 0;
-}
-
 void app_main(void) {
     const bool crashed = tpk_crashlog_pending();
+#if !CONFIG_TPK_CRASHLOG
+    // Without the panic wrapper nothing clears the app slot after a crash.
+    if (tpk_crashlog_previous_reset_crashed()) {
+        bsp_device_restart_to_launcher();
+    }
+#endif
 
     // Never erase NVS here: the launcher's settings (WiFi) live in it.
     nvs_flash_init();
@@ -146,7 +114,8 @@ void app_main(void) {
         if (crashed) {
             bsp_device_restart_to_launcher();
         }
-        fatal_message("No SD card found.\n\nCopy the folders DATA and GFX of The\nSettlers II Gold to the folder\n" S2_FOLDER " on the SD card.");
+        fatal_message("No SD card found.\n\n"
+                      "The game needs a card with its files in the folder " S2_FOLDER ".");
         return;
     }
 
@@ -174,22 +143,10 @@ void app_main(void) {
         return;
     }
 
-    // FAT does not tell upper case from lower case: one name finds both.
-    if (!exists(S2_GAME_DIR "/S2/DATA/RESOURCE.DAT") || !exists(S2_GAME_DIR "/S2/GFX/PALETTE/PAL5.BBM")) {
-        fatal_message("Game data not found.\n\n"
-                      "Copy the folders DATA and GFX of an installed\n"
-                      "The Settlers II Gold (the GOG release works)\n"
-                      "to the folder " S2_FOLDER "/S2 on the SD card.");
-        return;
-    }
-    if (!exists(S2_GAME_DIR "/RTTR/gamedata")) {
-        fatal_message("The files of Return to the Roots are missing:\n" S2_FOLDER "/RTTR\n\n"
-                      "They come with this app, not with the game.\n"
-                      "Install the app again from the app repository.");
-        return;
-    }
-
-    show_screen("Loading...", "Power button: leave the game");
+#ifndef S2_RELEASE
+    s2_autotest_load();
+#endif
+    s2_screen_show("Loading...", "Power button: leave the game");
     tpk_sdlog_flush();
     s2_tanmatsu_start(fatal_message);
 }

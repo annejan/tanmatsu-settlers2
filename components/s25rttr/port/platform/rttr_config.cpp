@@ -1,25 +1,68 @@
-// Replaces libs/rttrConfig/src/RttrConfig.cpp and libutil's getExecutablePath.cpp: one fixed folder on the card,
-// no executable to look for, no chdir (ESP-IDF 6.0.2's chdir() always fails with ENOSYS).
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Replaces libs/rttrConfig/src/RttrConfig.cpp and libutil's getExecutablePath.cpp: one folder for everything,
+// /sd/settlers2 on the badge and $S2_ROOT on the PC. No search for the executable and no chdir (ESP-IDF 6.0.2's
+// chdir() always fails with ENOSYS).
 #include "RttrConfig.h"
 #include "s25util/System.h"
-#include <boost/filesystem/operations.hpp>
+#include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
-#ifndef S2_ROOT
-#    define S2_ROOT "/sd/settlers2"
-#endif
+
 namespace bfs = boost::filesystem;
-std::string getExecutablePath() { return S2_ROOT "/settlers2"; }
-bfs::path RttrConfig::getPrefixPath() { return S2_ROOT; }
-bfs::path RttrConfig::getSourceDir() { return S2_ROOT; }
-bfs::path RttrConfig::getEnvOverride(const std::string&, const bfs::path& d) { return d; }
+
+// Scripts may only include files below their own folder, and the engine tests that by comparing the text of the
+// paths: the folder must have one spelling, absolute and without "..".
+static const std::string& root()
+{
+#ifdef S2_HOST
+    static const std::string folder = [] {
+        const char* env = std::getenv("S2_ROOT");
+        char* full = env && *env ? ::realpath(env, nullptr) : nullptr;
+        std::string result = full ? full : "";
+        std::free(full);
+        return result;
+    }();
+#else
+    static const std::string folder = "/sd/settlers2";
+#endif
+    return folder;
+}
+
+std::string getExecutablePath()
+{
+    return root() + "/settlers2";
+}
+
+bfs::path RttrConfig::getPrefixPath()
+{
+    return root();
+}
+
+bfs::path RttrConfig::getSourceDir()
+{
+    return root();
+}
+
+bfs::path RttrConfig::getEnvOverride(const std::string&, const bfs::path& defaultPath)
+{
+    return defaultPath;
+}
+
 bool RttrConfig::init()
 {
-    prefixPath_ = homePath = S2_ROOT;
-    pathMappings = {{"BIN", S2_ROOT},          {"EXTRA_BIN", S2_ROOT}, {"DATA", S2_ROOT},
-                    {"GAME", S2_ROOT "/S2"},   {"LIB", S2_ROOT},       {"DRIVER", S2_ROOT},
-                    {"RTTR", S2_ROOT "/RTTR"}, {"USERDATA", S2_ROOT "/user"}};
+    if(root().empty())
+    {
+        std::fprintf(stderr, "S2_ROOT must name the folder that has S2, RTTR and user\n");
+        return false;
+    }
+    prefixPath_ = homePath = root();
+    pathMappings = {{"BIN", root()},   {"EXTRA_BIN", root()}, {"DATA", root()},           {"GAME", root() + "/S2"},
+                    {"LIB", root()},   {"DRIVER", root()},    {"RTTR", root() + "/RTTR"}, {"USERDATA", root() + "/user"}};
     return true;
 }
+
 bfs::path RttrConfig::expandPath(const std::string& path) const
 {
     if(path.empty())
@@ -32,7 +75,7 @@ bfs::path RttrConfig::expandPath(const std::string& path) const
                           pathMappings.find(path.substr(6, end - 6)) :
                           pathMappings.end();
         if(it == pathMappings.end())
-            throw std::runtime_error("Invalid <RTTR_X> placeholder found!");
+            throw std::runtime_error("Invalid <RTTR_X> placeholder in " + path);
         out = it->second.string() + path.substr(end + 1);
     }
     bfs::path p(out);
@@ -40,4 +83,8 @@ bfs::path RttrConfig::expandPath(const std::string& path) const
         p = prefixPath_ / p;
     return p.lexically_normal();
 }
-void RttrConfig::overridePathMapping(const std::string& id, const bfs::path& path) { pathMappings[id] = path; }
+
+void RttrConfig::overridePathMapping(const std::string& id, const bfs::path& path)
+{
+    pathMappings[id] = path;
+}

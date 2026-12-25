@@ -25,8 +25,6 @@ CONFIG_CUSTOM_CA_TANMATSU_OTA=y
 CONFIG_LCD_DSI_ISR_IRAM_SAFE=y
 CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
-CONFIG_PM_ENABLE=y
-CONFIG_PM_DFS_INIT_AUTO=y
 CONFIG_FATFS_VOLUME_COUNT=3
 CONFIG_FATFS_VFS_FSTAT_BLKSIZE=8192
 CONFIG_FATFS_USE_FASTSEEK=y
@@ -53,14 +51,24 @@ CONFIG_FATFS_MAX_LFN=255
 CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 
-# The engine's static data goes to PSRAM (components/s25rttr/
-# linker.lf), the game task's stack too, and only small allocations
-# stay in internal RAM (scaffold.md, sdkconfig audit).
+# No power management: the game wants 360 MHz all the time, as the launcher
+# does. With it, homm2 once stopped at its start on an assert in the change
+# of the processor's clock (port-game, diagnostics.md, "The crash record").
+CONFIG_PM_ENABLE=n
+
+# Internal RAM (docs/scout/check.md, 4.4). The engine's static data goes to
+# PSRAM (components/s25rttr/linker.lf), the game task's stack too. A game has
+# about 44,000 more blocks than the menu, most of them small: any limit above
+# 0 gives them the internal RAM until only the reserve is left. Drivers,
+# tasks and queues ask for internal RAM by name.
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=64
-CONFIG_ESP_HOSTED_ENABLE_BT_NIMBLE=n
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
+# The mixer (port/audio/AudioTanmatsu.cpp) calls nothing deep.
+CONFIG_TPK_AUDIO_TASK_STACK=4096
 
+# The engine needs dynamic_cast and exceptions (damaged files, Lua, texts to
+# numbers).
 CONFIG_COMPILER_CXX_RTTI=y
 CONFIG_COMPILER_CXX_EXCEPTIONS=y
 
@@ -68,5 +76,6 @@ CONFIG_COMPILER_CXX_EXCEPTIONS=y
 # ticks of 10 ms would stretch each of them.
 CONFIG_FREERTOS_HZ=1000
 
-# Loading a map decodes 20 MB of pictures from the card without one frame.
+# The start of a game with four computer players on a large map is one step
+# without a picture: 22 s in the model (check.md 4.1).
 CONFIG_TPK_CRASHLOG_STALL_SECONDS=120

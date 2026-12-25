@@ -24,6 +24,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.join(HERE, "s25client")
 OVERLAY = os.path.join(HERE, "port", "overlay")
+if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+    sys.exit("usage: overlay.py <output folder>")
 OUT = os.path.abspath(sys.argv[1])
 
 TREES = """libs/common libs/driver libs/libGamedata libs/rttrConfig libs/s25main

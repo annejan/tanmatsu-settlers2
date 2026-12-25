@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // Replaces libs/s25main/drivers/DriverWrapper.cpp: one video and one audio driver, linked in.
 #include "drivers/DriverWrapper.h"
 #include "driver/VideoInterface.h"

@@ -38,10 +38,19 @@ target_compile_options(${COMPONENT_LIB} PRIVATE
 # Upstream's code is not ours to fix: no warnings for it. Small code first:
 # the app must stay under 50 AppFS pages (3200 KB).
 set_property(SOURCE ${S2_ENGINE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w -std=gnu++17 -Os -msave-restore)
+# The way of every sprite to the picture, and what the longest steps of the computer players spend their time in
+set(s2_hot)
+foreach(f ogl/glSmartBitmap ogl/rd_sprites ogl/glArchivItem_Bitmap pathfinding/FreePathFinder ai/aijh/AIResourceMap)
+    list(APPEND s2_hot ${CMAKE_CURRENT_BINARY_DIR}/engine/libs/s25main/${f}.cpp)
+endforeach()
+set_property(SOURCE ${s2_hot} APPEND PROPERTY COMPILE_OPTIONS -O2 -mno-save-restore)
 set_property(SOURCE ${S2_BOOST_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w -Os -msave-restore)
 set_property(SOURCE ${S2_BOOST_NOWIDE_SRCS} ${S2_PORT_SRCS} ${badge_srcs} APPEND PROPERTY COMPILE_OPTIONS
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
 set_property(SOURCE stb/stb_vorbis.c APPEND PROPERTY COMPILE_OPTIONS -w -O2)
+# The two extra flags save about 8 % of the instructions of the terrain
+set_property(SOURCE ${S2_HERE}/port/terrain/terr_core.cpp APPEND PROPERTY COMPILE_OPTIONS
+    -O2 -fno-tree-scev-cprop -fno-ivopts)
 set_property(SOURCE stb/stb_vorbis.c APPEND PROPERTY COMPILE_DEFINITIONS STB_VORBIS_NO_PUSHDATA_API)
 
 foreach(sym __cxa_demangle exit)

@@ -1,18 +1,36 @@
-// Draft of the audio driver (host-tested core; tasks and tpk_audio only on the badge).
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// See AudioTanmatsu.h. Without ESP_PLATFORM the tasks and the codec are
+// left out: a test calls s2_audio_fill() and s2_music_step() itself.
+
 #include "AudioTanmatsu.h"
+
 #include "driver/IAudioDriverCallback.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #ifdef ESP_PLATFORM
+#    include "drivers/AudioDriverWrapper.h"
+#    include "esp_attr.h"
 #    include "esp_heap_caps.h"
+#    include "esp_log.h"
+#    include "esp_timer.h"
 #    include "freertos/FreeRTOS.h"
 #    include "freertos/task.h"
 #    include "tpk_audio.h"
+#    include <memory>
 #    define BIG_ALLOC(n) heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#    define NOW_US() esp_timer_get_time()
+#    define WARN(...) ESP_LOGW("s2-audio", __VA_ARGS__)
 #else
 #    define BIG_ALLOC(n) malloc(n)
+#    define NOW_US() 0
+#    define WARN(...) (void)(std::fprintf(stderr, __VA_ARGS__), std::fputc('\n', stderr))
+#    define EXT_RAM_BSS_ATTR
 #endif
 extern "C" {
 #define STB_VORBIS_HEADER_ONLY
@@ -24,6 +42,9 @@ constexpr int outRate = 44100;
 constexpr unsigned numVoices = 16;
 constexpr uint32_t ringFrames = 65536; // 1.5 s
 constexpr int arenaSize = 320 * 1024;
+#ifdef ESP_PLATFORM
+constexpr uint32_t musicStack = 10240; // 5 KB used on a 64-bit PC; the card's driver comes on top
+#endif
 
 struct Sample
 {
@@ -34,7 +55,7 @@ struct Voice
 {
     const Sample* s = nullptr;
     uint32_t pos = 0; // 16.16: a sample has at most 65535 frames (the longest here: 19849)
-    int gain = 0; // 256 = 1.0
+    std::atomic<int> gain{0}; // 256 = 1.0
     bool loop = false;
     std::atomic<bool> active{false};
 };
@@ -45,7 +66,7 @@ struct Song
 
 std::mutex mixLock; // voices, ring; held for one block at most, never while reading
 Voice voices[numVoices];
-int masterEffects = 255, masterMusic = 255;
+std::atomic<int> masterEffects{255}, masterMusic{255};
 int16_t* ring = nullptr;
 uint32_t ringRead = 0, ringCount = 0;
 int32_t fadeLeft = 0; // frames of the fade-out still to play; 0 = no fade
@@ -62,13 +83,20 @@ FILE* file = nullptr;
 char* arena = nullptr;
 int repeatsLeft = 0;
 AudioTanmatsu* instance = nullptr;
+std::atomic<uint32_t> mixUs{0}, musicUs{0};
+std::atomic<unsigned> mostVoices{0};
 #ifdef ESP_PLATFORM
-TaskHandle_t musicTask = nullptr;
+std::atomic<TaskHandle_t> musicTask{nullptr};
 void musicMain(void*)
 {
     for(;;)
-        if(!s2_music_step())
+    {
+        const int64_t from = NOW_US();
+        const bool more = s2_music_step();
+        musicUs += static_cast<uint32_t>(NOW_US() - from);
+        if(!more)
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
+    }
 }
 #endif
 
@@ -81,6 +109,11 @@ uint32_t le(const uint8_t* p, int n)
 }
 void ask(const std::string& path, int repeats)
 {
+    {
+        // The end of the old song is no news any more.
+        const std::lock_guard<std::mutex> lock(mixLock);
+        sourceEnded = false;
+    }
     {
         const std::lock_guard<std::mutex> lock(askLock);
         asked = true;
@@ -96,8 +129,10 @@ void ask(const std::string& path, int repeats)
 void closeSong()
 {
     if(decoder)
-        stb_vorbis_close(decoder); // opened with close_handle_on_close
+        stb_vorbis_close(decoder);
     decoder = nullptr;
+    if(file)
+        fclose(file);
     file = nullptr;
 }
 } // namespace
@@ -111,12 +146,15 @@ void s2_audio_fill(int16_t* out, int frames)
         out += 1024;
         frames -= 512;
     }
+    const int64_t from = NOW_US();
     std::memset(mono, 0, sizeof(int32_t) * frames);
+    unsigned playing = 0;
     const std::lock_guard<std::mutex> lock(mixLock);
     for(Voice& v : voices)
     {
         if(!v.active)
             continue;
+        ++playing;
         const Sample& s = *v.s;
         const uint32_t end = s.frames << 16, step = s.step;
         const int gain = v.gain * masterEffects / 255;
@@ -142,13 +180,14 @@ void s2_audio_fill(int16_t* out, int frames)
     }
     const uint32_t n = ring ? std::min<uint32_t>(ringCount, frames) : 0;
     const bool fading = fadeLeft > 0;
+    const int musicGain = masterMusic;
     for(int i = 0; i < frames; ++i)
     {
         int32_t l = mono[i], r = mono[i];
         if(uint32_t(i) < n)
         {
             const int16_t* m = ring + 2 * ((ringRead + i) % ringFrames);
-            int g = masterMusic;
+            int g = musicGain;
             if(fading)
                 g = fadeLeft > 0 ? g * (--fadeLeft >> 4) / (outRate >> 4) : 0;
             l += (m[0] * g) >> 8;
@@ -166,6 +205,9 @@ void s2_audio_fill(int16_t* out, int frames)
         sourceEnded = false;
         finished = true;
     }
+    if(playing > mostVoices)
+        mostVoices = playing;
+    mixUs += static_cast<uint32_t>(NOW_US() - from);
 }
 
 bool s2_music_step()
@@ -196,16 +238,17 @@ bool s2_music_step()
             return false;
         file = fopen(path.c_str(), "rb");
         if(!file)
+        {
+            WARN("No music: cannot open %.150s", path.c_str());
             return false;
+        }
         setvbuf(file, nullptr, _IOFBF, 16384);
         stb_vorbis_alloc a = {arena, arenaSize};
         int err = 0;
-        decoder = stb_vorbis_open_file(file, 1, &err, &a);
+        decoder = stb_vorbis_open_file(file, 0, &err, &a);
         if(!decoder || stb_vorbis_get_info(decoder).sample_rate != unsigned(outRate))
         {
-            printf("No music from %s: error %d (Ogg Vorbis at 44100 Hz is needed)\n", path.c_str(), err);
-            if(!decoder)
-                fclose(file);
+            WARN("No music from %.150s: error %d (Ogg Vorbis at 44100 Hz is needed)", path.c_str(), err);
             closeSong();
             return false;
         }
@@ -217,7 +260,7 @@ bool s2_music_step()
         if(ringFrames - ringCount < 1024)
             return false;
     }
-    static int16_t block[2 * 1024];
+    static EXT_RAM_BSS_ATTR int16_t block[2 * 1024];
     const int n = stb_vorbis_get_samples_short_interleaved(decoder, 2, block, 2 * 1024);
     if(n == 0)
     {
@@ -252,13 +295,24 @@ bool AudioTanmatsu::initialize()
         ring = static_cast<int16_t*>(BIG_ALLOC(ringFrames * 4));
     if(!arena)
         arena = static_cast<char*>(BIG_ALLOC(arenaSize));
+    if(!ring || !arena)
+        WARN("No memory for music");
     setNumChannels(numVoices);
     instance = this;
 #ifdef ESP_PLATFORM
-    if(!musicTask)
-        xTaskCreatePinnedToCore(musicMain, "s2-music", 16384, nullptr, 3, &musicTask, 1);
-    if(tpk_audio_start(s2_audio_fill) != ESP_OK)
+    if(musicTask == nullptr)
+    {
+        TaskHandle_t handle = nullptr;
+        if(xTaskCreatePinnedToCore(musicMain, "s2-music", musicStack, nullptr, 3, &handle, 1) != pdPASS)
+            WARN("The music task did not start");
+        musicTask = handle;
+    }
+    const esp_err_t res = tpk_audio_start(s2_audio_fill);
+    if(res != ESP_OK)
+    {
+        WARN("No sound: %s", esp_err_to_name(res));
         return false;
+    }
 #endif
     return initialized = true;
 }
@@ -381,8 +435,10 @@ void AudioTanmatsu::doUnloadSound(driver::RawSoundHandle sound)
     {
         const std::lock_guard<std::mutex> lock(mixLock);
         for(Voice& v : voices)
+        {
             if(v.s == sound.getDriverData())
                 v.active = false;
+        }
     }
     free(sound.getDriverData());
 }
@@ -391,3 +447,31 @@ void AudioTanmatsu::poll()
     if(instance && finished.exchange(false))
         instance->driverCallback->msgMusicFinished();
 }
+
+void s2_audio_take_stats(S2AudioStats* out)
+{
+    out->mixUs = mixUs.exchange(0);
+    out->musicUs = musicUs.exchange(0);
+    out->mostVoices = mostVoices.exchange(0);
+#ifdef ESP_PLATFORM
+    out->musicStackLeft = musicTask != nullptr ? uxTaskGetStackHighWaterMark(musicTask) : 0;
+#else
+    out->musicStackLeft = 0;
+#endif
+}
+
+void s2_audio_shutdown()
+{
+#ifdef ESP_PLATFORM
+    tpk_audio_stop();
+#endif
+    ask("", 0);
+}
+
+#ifdef ESP_PLATFORM
+extern "C" bool __wrap__ZN18AudioDriverWrapper10loadDriverERNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE(
+  AudioDriverWrapper* self, std::string&)
+{
+    return self->loadDriver(std::unique_ptr<driver::IAudioDriver>(new AudioTanmatsu(self)));
+}
+#endif

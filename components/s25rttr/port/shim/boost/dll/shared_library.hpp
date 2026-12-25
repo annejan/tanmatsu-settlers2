@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // Shim for <boost/dll/shared_library.hpp>: the "library" is this program. Only what the engine calls.
 #pragma once
 #include <boost/filesystem/path.hpp>

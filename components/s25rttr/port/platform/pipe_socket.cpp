@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // In-process replacement for libutil's Socket.cpp + SocketSet.cpp: only "localhost" inside this program.
 #include "Socket.h"
 #include "SocketSet.h"

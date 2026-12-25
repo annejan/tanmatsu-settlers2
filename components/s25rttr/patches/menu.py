@@ -23,6 +23,10 @@ EDITS = [
     ('libs/s25main/desktops/dskSelectMap.cpp',
      '    addTextButton(7, DrawPoint(540, 530), Extent(40, 22), TextureColor::Green2, _("..."), NormalFont);\n',
      ''),
+    # "Old maps" first: rttr.tgz has no maps of Return to the Roots
+    ('libs/s25main/desktops/dskSelectMap.cpp',
+     '    optiongroup->setSelection(5, true);\n',
+     '    optiongroup->setSelection(0, true);\n'),
     ('libs/s25main/desktops/dskGameInterface.cpp',
      '            WINDOWMANAGER.toggleWindow(std::make_unique<iwMapDebug>(gwv, game_->world_.isSinglePlayer() || replayMode));\n',
      ''),

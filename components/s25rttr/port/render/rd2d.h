@@ -9,6 +9,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -40,12 +41,13 @@ void rd_set_picture(uint16_t* px, int stride, int width, int height);
 typedef struct {
     int16_t         x, y;  // the visible part's place in the full bitmap
     uint16_t        w, h;  // its size
-    const uint32_t* rows;  // h offsets into ops
+    const uint32_t* rows;  // h offsets into ops; NULL: the lines follow each other from ops on
     const uint8_t*  ops;
 } rd_sprite;
 
 // The hot path: unscaled, lines [row0, row1) of the sprite, with its visible
-// part's corner at (x, y) in engine coordinates.
+// part's corner at (x, y) in engine coordinates. pal NULL leaves out the
+// palette pixels, shade NULL the player pixels.
 void rd_sprite_draw(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, const uint16_t pal[256],
                     const uint16_t shade[4]);
 
@@ -57,6 +59,87 @@ static inline uint16_t rd_rgb565(unsigned r, unsigned g, unsigned b) {
 static inline uint16_t rd_shadow565(uint16_t d) {
     return (uint16_t)(d - ((d >> 2) & 0x39E7));
 }
+
+// Colours below are the engine's: 0xAARRGGBB.
+
+// Every pixel of the sprite, of any type, in this one colour: 0x40000000 for a shadow, light grey for smoke.
+void rd_sprite_solid(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, uint32_t color);
+
+// As rd_sprite_draw, blended. Slower; smoke, fading fields and fading text.
+void rd_sprite_alpha(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, const uint16_t pal[256],
+                     const uint16_t shade[4], unsigned alpha);
+
+// The rectangle src of a picture onto the rectangle dst of the target. A src
+// that leaves the picture wraps around as an OpenGL texture does: after the
+// size rounded up to a power of two, with nothing between the picture's end
+// and that size.
+typedef struct {
+    int x, y, w, h;
+} rd_rect;
+
+// Scaled (nearest) or wrapped sprite. The visible part's corner is at (sx, sy)
+// of a picture of sw x sh. alpha as in rd_sprite_alpha. solid: 0, or the colour as in rd_sprite_solid.
+void rd_sprite_scaled(const rd_target* t, const rd_sprite* s, int sx, int sy, int sw, int sh, rd_rect dst, rd_rect src,
+                      const uint16_t pal[256], const uint16_t shade[4], unsigned alpha, uint32_t solid);
+
+// A picture as pixels: 1 byte (palette number) or 4 bytes (0xAARRGGBB) each.
+typedef struct {
+    const void* px;
+    int         w, h;
+    int         bytes;  // 1 or 4
+    int         key;    // the transparent palette number, -1 for none
+    bool        smooth;  // 4 bytes only: interpolate when scaled
+} rd_image;
+
+// pal is used for 1 byte, color and light (1 or 2: twice as bright) for 4
+// bytes; for 1 byte they are in pal already (rd_tint).
+void rd_image_draw(const rd_target* t, const rd_image* img, rd_rect dst, rd_rect src, const uint16_t pal[256],
+                   uint32_t color, int light);
+
+void rd_fill(const rd_target* t, int x0, int y0, int x1, int y1, uint32_t color);
+void rd_line(const rd_target* t, int x0, int y0, int x1, int y1, int width, uint32_t color);
+// The two black sides of a 3D border, 2 pixels wide with their corners cut:
+// right and bottom when elevated, else left and top.
+void rd_border3d(const rd_target* t, int x0, int y0, int x1, int y1, bool elevated);
+
+// Palettes. Equal ones are kept once and stay until the program ends.
+typedef struct {
+    uint16_t px[256];
+    uint8_t  rgb[256][3];
+} rd_palette;
+#define RD_PALETTES 255
+// rgb: 256 times red, green, blue. Returns the palette's number, RD_PALETTES when all are taken.
+unsigned rd_palette_add(const uint8_t* rgb);
+const rd_palette* rd_palette_get(unsigned number);
+
+// The palette times a colour (its alpha is not used) times light (1 or 2).
+// The table is good until 7 other ones were asked for.
+const uint16_t* rd_tint(unsigned palette, uint32_t color, int light);
+// The four player shades times a colour. Good until 15 other colours were asked for.
+const uint16_t* rd_shades(uint32_t color);
+// The greys that stand for the player shades 0..3; from the palette "colors". Default 255, 232, 184, 156.
+void rd_set_greys(const uint8_t greys[4]);
+
+// Makes a sprite, one block to free with rd_sprite_free. idx: palette
+// numbers, player: 0..3 or 0xFF for none, or NULL; key: the transparent
+// number or -1. shadow: every visible pixel becomes a shadow pixel. NULL when
+// there is no memory. A sprite without a visible pixel has w = h = 0.
+rd_sprite* rd_sprite_pack(const uint8_t* idx, const uint8_t* player, int w, int h, int key, bool shadow);
+void rd_sprite_free(rd_sprite* s);
+// The number of bytes of a sprite's block, for a copy.
+size_t rd_sprite_bytes(const rd_sprite* s);
+rd_sprite* rd_sprite_copy(const rd_sprite* s);
+// The same into dst (aligned for a pointer, rd_sprite_bytes long).
+rd_sprite* rd_sprite_copy_to(const rd_sprite* s, void* dst);
+// Writes the sprite's pixels back: idx (w bytes a line) of a picture that is
+// filled with the transparent number; a shadow pixel becomes shadow_index.
+void rd_sprite_unpack(const rd_sprite* s, uint8_t* idx, uint8_t* player, int w, uint8_t shadow_index);
+
+// What one frame cost; rd_set_picture starts a new count. For the heartbeat line.
+typedef struct {
+    uint32_t sprites, culled, pixels, images, image_pixels;
+} rd_counters;
+extern rd_counters rd_last_frame;
 
 #ifdef __cplusplus
 }

@@ -1,8 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // Screens that the badge build leaves out. The callers still name their constructors, but no menu leads there:
 // only the constructor symbol is needed, not the class.
+#include <cstdio>
 #include <cstdlib>
-extern "C" void s2_missing_screen(const char* name) { (void)name; abort(); }
-#define GONE(id, sym) void gone_##id() __asm__(sym); void gone_##id() { s2_missing_screen(#id); }
+static void missingScreen(const char* name)
+{
+    std::fprintf(stderr, "The screen \"%s\" is not in this build\n", name);
+    std::abort();
+}
+#define GONE(id, sym) void gone_##id() __asm__(sym); void gone_##id() { missingScreen(#id); }
 GONE(lobby, "_ZN8dskLobbyC1Ev")
 GONE(lan, "_ZN6dskLANC1Ev")
 GONE(direct_ip, "_ZN11dskDirectIPC1Ev")

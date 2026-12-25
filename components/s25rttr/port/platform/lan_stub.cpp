@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The search for games in the local network, without a network.
 #include "s25util/LANDiscoveryClient.h"
 #include "s25util/LANDiscoveryService.h"
 LANDiscoveryBase::Magic_t LANDiscoveryBase::Config::makeMagic(const std::string&) { return {}; }

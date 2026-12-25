@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Debug builds play a script from the card, for tests without a person at
+// the badge. /sd/settlers2/autotest.txt:
+//   limit 300       seconds from the start of the app, in the first line
+//   wait 5s         without a unit it is a number of pictures
+//   shot menu       /sd/settlers2/shots/menu.bmp; without a name shot01.bmp
+//   ...             the other commands are in s2_script.h
+// The file becomes autotest.done before anything of it runs, so a crash does
+// not play it again. When that fails, only the limit counts. At the end of the script the game stops the normal way,
+// at the limit a task of its own leaves, whatever the game does.
+
+#include "s2_tanmatsu.h"
+
+#ifndef S2_RELEASE
+
+#include "s2_badge.h"
+#include "s2_script.h"
+
+#include "bsp/device.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "tpk_sdlog.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace {
+const char TAG[] = "autotest";
+const char source[] = S2_GAME_DIR "/autotest.txt";
+const char done[] = S2_GAME_DIR "/autotest.done";
+const char shots[] = S2_GAME_DIR "/shots";
+constexpr unsigned defaultLimit = 300, longestLimit = 24 * 3600, shortestLimit = 10;
+// After the limit: the time that a clean way out gets.
+constexpr unsigned graceSeconds = 15;
+
+S2Script* script;
+int64_t started;
+
+float seconds()
+{
+    return static_cast<float>(esp_timer_get_time() - started) / 1e6f;
+}
+
+// The highest priority but the BSP's and the crash log's: a task that runs
+// for ever must not keep it off its core.
+void limitTask(void* arg)
+{
+    vTaskDelay(pdMS_TO_TICKS(1000) * reinterpret_cast<uintptr_t>(arg));
+    ESP_LOGW(TAG, "AUTOTEST limit reached after %.1f s", seconds());
+    s2_tanmatsu_quit();
+}
+
+void startLimit(unsigned limit)
+{
+    const esp_timer_create_args_t args = {.callback = [](void*) { bsp_device_restart_to_launcher(); },
+                                          .arg = nullptr,
+                                          .dispatch_method = ESP_TIMER_TASK,
+                                          .name = "s2-limit",
+                                          .skip_unhandled_events = false};
+    esp_timer_handle_t timer = nullptr;
+    if(esp_timer_create(&args, &timer) == ESP_OK)
+        esp_timer_start_once(timer, (limit + graceSeconds) * 1000000ULL);
+    if(xTaskCreatePinnedToCore(limitTask, "s2-limit", 8192, reinterpret_cast<void*>(static_cast<uintptr_t>(limit)), 18,
+                               nullptr, 1)
+       != pdPASS)
+        ESP_LOGE(TAG, "No task for the limit: the timer alone ends the test");
+}
+
+void save(const char* name)
+{
+    static unsigned number = 0;
+    ++number;
+    char path[96];
+    if(*name != '\0')
+        snprintf(path, sizeof(path), "%s/%.40s.bmp", shots, name);
+    else
+        snprintf(path, sizeof(path), "%s/shot%02u.bmp", shots, number);
+    const bool ok = s2_video_save(path);
+    ESP_LOGI(TAG, "AUTOTEST shot %s at %.1f s: %s", path, seconds(), ok ? "written" : "FAILED");
+    tpk_sdlog_sync();
+}
+
+void note(const char* words)
+{
+    ESP_LOGI(TAG, "AUTOTEST log%.150s at %.1f s", words, seconds());
+}
+} // namespace
+
+extern "C" void s2_autotest_load(void)
+{
+    started = esp_timer_get_time();
+    FILE* f = fopen(source, "rb");
+    if(!f)
+        return;
+    std::string text(16384, '\0');
+    text.resize(fread(&text[0], 1, text.size(), f));
+    fclose(f);
+
+    unsigned long limit = defaultLimit;
+    const size_t eol = std::min(text.find('\n'), text.size());
+    if(text.compare(0, 6, "limit ") == 0)
+    {
+        limit = std::clamp<unsigned long>(strtoul(text.c_str() + 6, nullptr, 10), shortestLimit, longestLimit);
+        text.erase(0, std::min(eol + 1, text.size()));
+    }
+    startLimit(limit);
+    remove(done); // FAT does not rename over a file
+    if(rename(source, done) != 0 && remove(source) != 0)
+    {
+        ESP_LOGE(TAG, "AUTOTEST not run: %s cannot be renamed", source);
+        return;
+    }
+    mkdir(shots, 0777);
+    script = new S2Script;
+    if(!script->parse(text))
+        ESP_LOGE(TAG, "AUTOTEST does not know this command: %s", script->error().c_str());
+    ESP_LOGI(TAG, "AUTOTEST start: %u steps, limit %lu s", (unsigned)script->size(), limit);
+}
+
+bool s2_autotest_step(S2Keys& keys)
+{
+    if(!script || script->step(esp_timer_get_time(), keys, save, note))
+        return true;
+    ESP_LOGI(TAG, "AUTOTEST done after %.1f s", seconds());
+    tpk_sdlog_sync();
+    return false;
+}
+
+#endif

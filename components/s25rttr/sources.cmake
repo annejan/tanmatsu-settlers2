@@ -23,7 +23,8 @@ macro(s2_engine tree)
     endforeach()
 
     # The port's own files that the PC can compile too.
-    file(GLOB S2_PORT_SRCS CONFIGURE_DEPENDS ${S2_HERE}/port/platform/*.cpp ${S2_HERE}/port/render/*.c
+    file(GLOB S2_PORT_SRCS CONFIGURE_DEPENDS ${S2_HERE}/port/platform/*.c ${S2_HERE}/port/platform/*.cpp
+         ${S2_HERE}/port/render/*.c
          ${S2_HERE}/port/render/*.cpp ${S2_HERE}/port/terrain/*.cpp)
 
     set(S2_BOOST ${S2_HERE}/../boost/boost_1_86_0)

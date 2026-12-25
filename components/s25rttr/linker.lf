@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # The engine's static data without start values goes to PSRAM: one object of
-# it, the Loader, is larger than the internal RAM. Files that need internal
-# RAM say so in their own code (EXT_RAM_BSS_ATTR's opposite: DRAM_ATTR).
+# it, the Loader, is larger than the internal RAM. The badge part stays in
+# internal RAM: its state is shared between tasks and small.
 
 [scheme:s2_extram_bss]
 entries:
@@ -15,3 +15,9 @@ archive: libs25rttr.a
 entries:
     if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
         * (s2_extram_bss)
+        AudioTanmatsu (default)
+        s2_autotest (default)
+        s2_input (default)
+        s2_tanmatsu (default)
+        s2_video (default)
+        usb_mouse (default)

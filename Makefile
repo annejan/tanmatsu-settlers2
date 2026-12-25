@@ -34,6 +34,9 @@ IDF_PATH ?= $(shell if [ -f .IDF_PATH ]; then cat .IDF_PATH; elif [ -d "`pwd`/es
 IDF_TOOLS_PATH ?= $(shell if [ -f .IDF_TOOLS_PATH ]; then cat .IDF_TOOLS_PATH; elif [ -d "`pwd`/esp-idf-tools" ]; then echo "`pwd`/esp-idf-tools"; else echo '$(HOME)/.espressif/tools'; fi)
 IDF_SOURCE ?= $(shell if [ -f .IDF_PATH ] || [ -d "`pwd`/esp-idf" ]; then echo '$(IDF_PATH)/export.sh'; else echo '$(HOME)/.espressif/tools/activate_idf_$(IDF_VERSION).sh'; fi)
 IDF_EXPORT_QUIET ?= 1
+# Fewer compiler jobs at a time: make build NINJA_FLAGS=-j5. The environment
+# variable IDF_CCACHE_ENABLE=1 makes a second full build short.
+NINJA_FLAGS ?=
 IDF_GITHUB_ASSETS ?= dl.espressif.com/github_assets
 
 MAKEFLAGS += --silent
@@ -66,7 +69,11 @@ check-sdk:
 
 .PHONY: build
 build: check-sdk
+ifeq ($(NINJA_FLAGS),)
 	source "$(IDF_SOURCE)" >/dev/null && idf.py $(IDF_PARAMS) build
+else
+	source "$(IDF_SOURCE)" >/dev/null && idf.py $(IDF_PARAMS) reconfigure && nice ninja -C $(BUILD) $(NINJA_FLAGS) all
+endif
 
 .PHONY: reconfigure
 reconfigure: check-sdk

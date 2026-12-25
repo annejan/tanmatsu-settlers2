@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // The lobby client that is never logged in.
 #include "liblobby/LobbyClient.h"
 #include "liblobby/LobbyInterface.h"
