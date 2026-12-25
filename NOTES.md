@@ -8,6 +8,9 @@
   badgelink; until the human is back every badge step must work with no key press and must leave the badge
   in badgelink mode. No start of an untested build that could loop or hang without a way back over USB.
 
+- 2026-12-25: "yes you may continue plz", to: remove Kingdoms, Dark Forces and Prince of Persia from AppFS (their
+  copies in /sd/apps stay), install the debug build and run the silent test. Done.
+
 ## Defaults told to the human (no objection seen yet)
 - Engine RttR, 800x480, USB mouse plus keys, GPL-2.0-or-later with REUSE, no push before the human says so.
 
@@ -40,8 +43,9 @@
 
 ## Badge protocol
 - `badge_claim` with `sd_folders: ["/sd/settlers2"]`, `appfs_install`, `badge_release`.
-- AppFS is full (2026-12-25, 0 pages free). The debug build needs 47 pages of 64K. Kingdoms, Dark Forces and Prince of
-  Persia have a copy in /sd/apps and together hold about 60. Only the human says which app goes.
+- AppFS on 2026-12-25, after the install: settlers2 47 pages (debug), Jedi Knight, Syndicate, Graceloader, 13 pages free.
+  Kingdoms, Dark Forces and Prince of Persia went with the human's word; they still start from /sd/apps when there is
+  room. Only the human says which app goes.
 - Test without a person: upload `tools/badge-tests/first.txt` as `/sd/settlers2/autotest.txt` before every start. The
   test is silent unless its second line is `sound`. Without the file a debug build leaves after 300 s with no key press.
 - PC tests: `components/s25rttr/port/badge/test/run.sh OUTPUT [MUSIC.ogg]`; scripts of the integrator and the reviewers in
@@ -50,9 +54,27 @@
 ## Builds
 | # | Commit | What changed | Result |
 |---|---|---|---|
-| - | 278220c + silent tests | first build that links; review findings fixed | not on the badge yet: no room in AppFS |
+| 1 | eca757e | first build on the badge | unpacks 3 archives in 53 s, starts, display works; stops with "Path .../LSTS already added" (FAT has no inode numbers); back in the launcher by itself |
+| 2 | port/shim/fat_identity.h | a number per path for Boost | `first.txt` to its end: 193 s, exit 0, 12 pictures, all looked right. Start to menu 6 s, map 64x64 loads in 5 s |
+
+Build 2, measured on the badge, Thor's Island 64x64 with one easy computer player, volume 0:
+
+| | Menu | Game, first minute | Game, building help on |
+|---|---|---|---|
+| pictures a second | 14 to 16 | 30 (the limiter) | 27 |
+| draw, ms a picture | 49 to 56 | 28 | 35 |
+
+The game step takes 1.1 to 1.6 ms a picture. Music takes 250 to 300 ms a second of the other core. In the game 281 KB of internal RAM
+and 20.8 MB of PSRAM are free. Profile of the last minute: 34 % copies the cached terrain picture
+(`TileCache::copy`, memcpy from PSRAM to PSRAM), about 25 % draws sprites. Nobody has heard the sound yet, or used
+the keyboard or a mouse.
 
 ## Lessons for the skill
+- ESP-IDF's FAT driver leaves `st_ino` and `st_dev` at 0. Boost's `equivalent()` is then always true and `copy_file()`
+  always fails with EEXIST. Fix: `port/shim/fat_identity.h`. `host/test/fat_fs.c` is an LD_PRELOAD that makes the PC
+  answer as FAT does (case, inode numbers, rename, refused names); it shows this failure without a badge. Run it
+  before the first badge run. Source: badge build 1, `vfs_fat.c:712`. Badge: yes. Belongs: storage-memory.md,
+  symptoms/2 (start-up).
 - `git submodule add --reference` or a clone with alternates into a scratch folder breaks the port when the
   scratch folder is cleaned: tanmatsu-homm2's fheroes2 submodule says "unable to normalize alternate object path".
   Source: seen in that checkout, 2026-12-25. Badge: no. Belongs: scaffold.md, "First build, in order", step 3.

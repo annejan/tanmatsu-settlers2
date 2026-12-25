@@ -32,6 +32,9 @@ macro(s2_engine tree)
     file(GLOB S2_BOOST_NOWIDE_SRCS ${S2_BOOST}/libs/nowide/src/*.cpp)
     set_property(SOURCE ${S2_BOOST_FS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20 -I${S2_BOOST}/libs/filesystem/src)
     set_property(SOURCE ${S2_BOOST_FS_SRCS} APPEND PROPERTY COMPILE_DEFINITIONS BOOST_FILESYSTEM_SOURCE)
+    # FAT has no inode numbers. statx() is Linux only: without it the PC runs the badge's code.
+    set_property(SOURCE ${S2_BOOST}/libs/filesystem/src/operations.cpp APPEND PROPERTY COMPILE_OPTIONS
+        -include ${S2_HERE}/port/shim/fat_identity.h -DBOOST_FILESYSTEM_DISABLE_STATX)
     set(S2_BOOST_SRCS ${S2_BOOST_FS_SRCS} ${S2_BOOST_NOWIDE_SRCS})
 
     set(S2_INCLUDES ${S2_HERE}/port/shim ${S2_HERE}/port/gen ${S2_HERE}/port/render ${S2_HERE}/port/terrain
