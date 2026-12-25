@@ -73,3 +73,9 @@ Reports: `docs/scout/*.md`; `check.md` corrects the others and wins where they d
 
 Open, to measure on the badge first: a whole frame, free internal RAM, load time from the card, longest AI step (model: 0.2 to
 1.2 s on large maps), start of a game with AIs (model: 1 s on 64x64, 22 s on OMAP14 with 4 AIs).
+
+## Scratch space
+
+/tmp is a 30 GB tmpfs that all sessions share; writes failed at about 80 % on 2026-12-23. Delete build trees there as soon as an
+agent is done, and give the next agents one build tree each. The scouts' reports name paths in /tmp that are gone: the
+sources are in `~/Projects/ref-settlers2/scout-work`, the unpacked game in `~/Projects/ref-settlers2/host/share/s25rttr/S2`.
