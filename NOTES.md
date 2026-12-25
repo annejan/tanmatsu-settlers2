@@ -77,10 +77,27 @@ More runs with build 2 (`tools/badge-tests`):
 - `big.txt`: Through the Desert, 240x192, six easy computer players. 27 pictures a second at first, 25 later at 2.5 times
   the speed. The game step takes 2.6 to 7 ms a picture, 59 ms at the longest. The map loads in 11 s. 6.8 MB of PSRAM are free at the start, 6.2 MB after
   about 11 minutes of game time. A save took about 12 s from the click, in which the game stood still, and free PSRAM went down to 2.2 MB.
-- Build 3 writes savegames without bzip2 for that reason (2.7 MB in place of 0.19 MB on that map). The log says how long
-  collecting and writing take. Not measured on the badge yet.
+
+Build 3 (9cecde8), `compare.txt`, the same map, measured on the badge:
+
+| Terrain copy | draw, ms a picture | the copy itself, ms | pictures a second |
+|---|---|---|---|
+| CPU | 34 | 12.6 | 27 |
+| DMA, the drawing waits | 29 | 6.7 | 30 (the limit) |
+| DMA, only the needed lines wait | 24 | 8.4, of it 0.2 waited | 30 (the limit) |
+
+- The first two copies were compared with the source: 0 of 384000 pixels differ. No blink was looked for: nobody was
+  at the badge.
+- Main menu: 24 pictures a second in place of 15. In-game windows as large as the save window: 17 pictures a second.
+- A save without bzip2: 0.6 s to collect 2.6 MB, 8.2 s to write it. Free PSRAM goes down to 3.4 MB. The writing went
+  through stdio at 0.3 MB a second. Build 4 (c806a6f) writes and reads through an aligned buffer.
 
 ## Lessons for the skill
+- A copy of a whole 800x480 picture from PSRAM to PSRAM: 12.6 ms with memcpy, 6.7 ms with the AXI GDMA (64-byte bursts,
+  source at any even address), 8.4 ms while the CPU draws beside it. With a line fence (`rd_need()`, rd2d.h) the
+  drawing takes 10 ms less a picture. Source: `port/terrain/badge/terr_dma.cpp`, build 3. Badge: yes. Belongs: display.md.
+- `fwrite()` of large data is as slow as an unaligned `write()`: 0.3 MB/s. Source: build 3's save, 2.6 MB in 8.2 s.
+  Badge: yes. Belongs: storage-memory.md, "Read speed" (it names reading only).
 - ESP-IDF's FAT driver leaves `st_ino` and `st_dev` at 0. Boost's `equivalent()` is then always true and `copy_file()`
   always fails with EEXIST. Fix: `port/shim/fat_identity.h`. `host/test/fat_fs.c` is an LD_PRELOAD that makes the PC
   answer as FAT does (case, inode numbers, rename, refused names); it shows this failure without a badge. Run it
