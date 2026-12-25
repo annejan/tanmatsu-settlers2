@@ -57,7 +57,7 @@
 ## Builds
 | # | Commit | What changed | Result |
 |---|---|---|---|
-| 1 | eca757e | first build on the badge | unpacks 3 archives in 53 s, starts, display works; stops with "Path .../LSTS already added" (FAT has no inode numbers); back in the launcher by itself |
+| 1 | a51b036 | first build on the badge | unpacks 3 archives in 53 s, starts, display works; stops with "Path .../LSTS already added" (FAT has no inode numbers); back in the launcher by itself |
 | 2 | port/shim/fat_identity.h | a number per path for Boost | `first.txt` to its end: 193 s, exit 0, 12 pictures, all looked right. Start to menu 6 s, map 64x64 loads in 5 s |
 
 Build 2, measured on the badge, Thor's Island 64x64 with one easy computer player, volume 0:
@@ -78,7 +78,7 @@ More runs with build 2 (`tools/badge-tests`):
   the speed. The game step takes 2.6 to 7 ms a picture, 59 ms at the longest. The map loads in 11 s. 6.8 MB of PSRAM are free at the start, 6.2 MB after
   about 11 minutes of game time. A save took about 12 s from the click, in which the game stood still, and free PSRAM went down to 2.2 MB.
 
-Build 3 (9cecde8), `compare.txt`, the same map, measured on the badge:
+Build 3 (8983868), `compare.txt`, the same map, measured on the badge:
 
 | Terrain copy | draw, ms a picture | the copy itself, ms | pictures a second |
 |---|---|---|---|
@@ -90,16 +90,19 @@ Build 3 (9cecde8), `compare.txt`, the same map, measured on the badge:
   at the badge.
 - Main menu: 24 pictures a second in place of 15. In-game windows as large as the save window: 17 pictures a second.
 - A save without bzip2: 0.6 s to collect 2.6 MB, 8.2 s to write it. Free PSRAM goes down to 3.4 MB. The writing went
-  through stdio at 0.3 MB a second. Build 4 (c806a6f) writes and reads through an aligned buffer.
+  through stdio at 0.3 MB a second. Build 4 (eeb150f) writes and reads through an aligned buffer.
 
-Build 4 (c806a6f): the same save takes 0.6 s to collect and 0.9 s to write 2.6 MB. Loading it took about 28 s from the
+Build 4 (eeb150f): the same save takes 0.6 s to collect and 0.9 s to write 2.6 MB. Loading it took about 28 s from the
 click to the lobby: the engine copied the file and packed it with bzip2 in the server and in the client.
-Build 5 (7fccb03): the lobby comes at once (longest stop 0.4 s), then 12 s until the game runs. The first Roman
+Build 5 (eea8329): the lobby comes at once (longest stop 0.4 s), then 12 s until the game runs. The first Roman
 mission starts with `campaign.txt`: the diary, then the map, 30 pictures a second, 20.7 MB of PSRAM free.
 The runs left things on the card: savegames a1, big1, big2 and test1, and the building help is switched on.
 First playtest by the human (2026-12-25, build 5, crc32 0xc489c4f6): "Music, sound, USB mouse, badge keyboard all work
 fine .. no flashes", then "awesome . . all works". The human asked how to get to the menu: M, F5 and Alt + Q are not
 obvious. The app package is now on the card too, in /sd/apps/com.annejan.settlers2 (the debug build).
+
+On 2026-12-25 the history was rewritten once, before any push, to take folder paths of the PC out of old scout reports.
+The commit ids in this file are the new ones.
 
 ## Lessons for the skill
 - s25client gives every map and savegame from its own server to its own client: a copy to `MAPS`, bzip2 in both. On the
