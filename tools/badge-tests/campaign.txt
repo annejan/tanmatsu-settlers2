@@ -1,0 +1,46 @@
+limit 240
+# The windows of the campaigns, then the first Roman mission.
+wait 4s
+click 400 100
+wait 4s
+click 220 152
+wait 4s
+click 220 208
+wait 4s
+click 200 76
+wait 2s
+click 690 455
+wait 4s
+shot camp1
+click 400 200
+wait 2s
+shot camp2
+move 200 200
+wait 2s
+shot camp3
+click 100 440
+wait 4s
+key Escape
+wait 2s
+click 400 455
+wait 4s
+shot camp4
+click 200 60
+wait 2s
+click 690 455
+wait 4s
+click 400 93
+wait 8s
+shot camp5
+click 690 455
+wait 25s
+shot camp6
+# The diary: Continue
+wait 3s
+click 312 446
+wait 3s
+shot camp7
+wait 20s
+shot camp8
+log end
+quit

@@ -6,20 +6,22 @@ the [Tanmatsu](https://tanmatsu.cloud) badge (ESP32-P4, 32 MB PSRAM, 800x480,
 no GPU). Return to the Roots is a free engine for the game. It needs the data
 of the original game.
 
-**Status: the first builds run on the badge. No person has played it yet.** A
-script on the badge has gone through the menus and played a game: Thor's
-Island (64x64) with one easy computer player, without sound. The whole test
-took 193 seconds, and all 12 pictures of it looked right. Measured in that
-test:
+**Status: it runs on the badge. No person has played it yet.** Scripts on the
+badge have gone through the menus, played for some minutes, saved and loaded,
+without sound. The pictures of these runs looked right. Measured there:
 
-| | Menu | Game, first minute | Game, building help on |
-|---|---|---|---|
-| pictures a second | 14 to 16 | 30 (the limit) | 27 |
+| | Thor's Island, 64x64, one easy computer player | Through the Desert, 240x192, six |
+|---|---|---|
+| pictures a second | 27 to 30 (first build) | 30 (the limit) |
+| loading the map | 5 seconds | 11 seconds |
+| saving | not measured | 1.5 seconds |
+| free PSRAM in the game | 20.8 MB | 6.7 MB |
 
-The game reaches its menu in 6 seconds and loads this map in 5.
+The game reaches its menu in 6 seconds. The menus make 14 to 30 pictures a
+second.
 
 Not tried yet: how the sound and the music sound, the keyboard, a USB mouse,
-the campaigns, saving and loading, large maps, long games.
+a whole mission, long games.
 
 You need your own copy of the game. The app and this repository contain no
 game data.
@@ -145,9 +147,10 @@ A USB mouse or a USB keyboard goes on the USB-A port. The wheel does not zoom.
 - Not in this app: network games, the lobby, replays, the random map
   generator, and the maps that come with Return to the Roots. The map tabs
   for them are empty; "Old maps" has the maps of the game.
-- Memory limits the size of a map. By a calculation on a PC, a map of 224x224
-  with six computer players does not fit, and a large game can fail to save,
-  with a message. The app sets no limit of its own.
+- Memory limits large games. 240x192 with six easy computer players left 6.7 MB
+  free at the start and 6.2 MB after 11 minutes of game time. A save needs about
+  3 MB for a moment; without it the save fails with a message. Hours of play with
+  harder computer players are not tested on the badge.
 
 ## Build
 

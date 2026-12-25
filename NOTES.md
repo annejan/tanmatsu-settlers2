@@ -92,7 +92,16 @@ Build 3 (9cecde8), `compare.txt`, the same map, measured on the badge:
 - A save without bzip2: 0.6 s to collect 2.6 MB, 8.2 s to write it. Free PSRAM goes down to 3.4 MB. The writing went
   through stdio at 0.3 MB a second. Build 4 (c806a6f) writes and reads through an aligned buffer.
 
+Build 4 (c806a6f): the same save takes 0.6 s to collect and 0.9 s to write 2.6 MB. Loading it took about 28 s from the
+click to the lobby: the engine copied the file and packed it with bzip2 in the server and in the client.
+Build 5 (7fccb03): the lobby comes at once (longest stop 0.4 s), then 12 s until the game runs. The first Roman
+mission starts with `campaign.txt`: the diary, then the map, 30 pictures a second, 20.7 MB of PSRAM free.
+The runs left things on the card: savegames a1, big1, big2 and test1, and the building help is switched on.
+
 ## Lessons for the skill
+- s25client gives every map and savegame from its own server to its own client: a copy to `MAPS`, bzip2 in both. On the
+  badge that is worth a patch (`CompressedData.cpp`, `patches/memory.py`). In general: time each step of loading with a
+  large file, not with a small one. Badge: yes. Belongs: storage-memory.md.
 - A copy of a whole 800x480 picture from PSRAM to PSRAM: 12.6 ms with memcpy, 6.7 ms with the AXI GDMA (64-byte bursts,
   source at any even address), 8.4 ms while the CPU draws beside it. With a line fence (`rd_need()`, rd2d.h) the
   drawing takes 10 ms less a picture. Source: `port/terrain/badge/terr_dma.cpp`, build 3. Badge: yes. Belongs: display.md.
