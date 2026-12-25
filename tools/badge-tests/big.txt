@@ -1,0 +1,43 @@
+limit 540
+# The most work there is: Through the Desert, 240x192 with six computer players, at a higher speed, then a save.
+wait 5s
+click 400 100
+wait 3s
+click 220 152
+wait 2s
+click 220 230
+wait 4s
+click 300 285
+wait 2s
+shot big1
+click 690 455
+wait 15s
+shot big2
+log start of the game
+click 690 455
+wait 90s
+shot big3
+log faster
+key v
+wait 1s
+key v
+wait 1s
+key v
+wait 120s
+shot big4
+log a minute later
+key F2
+wait 5s
+click 250 390
+wait 1s
+text big1
+wait 1s
+log before the save
+click 608 390
+wait 20s
+shot big5
+key Escape
+wait 120s
+shot big6
+log end
+quit

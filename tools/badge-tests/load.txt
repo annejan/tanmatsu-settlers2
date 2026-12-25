@@ -1,0 +1,21 @@
+limit 240
+# Loads test1, which save.txt made.
+wait 5s
+click 400 100
+wait 3s
+click 220 152
+wait 2s
+click 220 180
+wait 5s
+click 300 105
+wait 2s
+shot load1
+log before the load
+click 608 400
+wait 15s
+shot load2
+click 690 455
+wait 30s
+shot load3
+log loaded
+quit

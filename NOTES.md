@@ -69,6 +69,14 @@ and 20.8 MB of PSRAM are free. Profile of the last minute: 34 % copies the cache
 (`TileCache::copy`, memcpy from PSRAM to PSRAM), about 25 % draws sprites. Nobody has heard the sound yet, or used
 the keyboard or a mouse.
 
+More runs with build 2 (`tools/badge-tests`):
+- `save.txt`, `load.txt`: a game on Thor's Island saves (12 KB) and loads again after a new start.
+- `big.txt`: Through the Desert, 240x192, six easy computer players. 27 pictures a second at first, 25 later at 2.5 times
+  the speed. The game step takes 2.6 to 7 ms a picture, 59 ms at the longest. The map loads in 11 s. 6.8 MB of PSRAM are free at the start, 6.2 MB after
+  about 11 minutes of game time. A save took about 12 s from the click, in which the game stood still, and free PSRAM went down to 2.2 MB.
+- Build 3 writes savegames without bzip2 for that reason (2.7 MB in place of 0.19 MB on that map). The log says how long
+  collecting and writing take. Not measured on the badge yet.
+
 ## Lessons for the skill
 - ESP-IDF's FAT driver leaves `st_ino` and `st_dev` at 0. Boost's `equivalent()` is then always true and `copy_file()`
   always fails with EEXIST. Fix: `port/shim/fat_identity.h`. `host/test/fat_fs.c` is an LD_PRELOAD that makes the PC
@@ -115,6 +123,7 @@ sources are in `~/Projects/ref-settlers2/scout-work`, the unpacked game in `~/Pr
 
 ## Limits known before the first badge run
 
-- Largest map: 224x224 with 6 computer players needs 22.8 MB, and 4.3 MB more while saving, before pictures and sound. It
-  does not fit in 28 MB; the save then fails with a message. No limit is set yet: measure on the badge first.
+- Largest map: it fits. The badge has 6.2 MB free on 240x192 with six computer players. On the PC (64-bit) the
+  heap of that game grows from 33.3 to 35.6 MB in 90 minutes of game time, and slower towards the end. A save needs
+  about 3 MB for a moment. Longer games and harder computer players are not measured. No limit is set.
 - `patches/options.py` hides the options that do nothing here. The map tabs RTTR, Other and Sea are empty.

@@ -1,0 +1,31 @@
+limit 240
+# Plays half a minute on Thor's Island and saves as test1. Run load.txt after it.
+wait 5s
+click 400 100
+wait 3s
+click 220 152
+wait 2s
+click 220 230
+wait 4s
+click 54 57
+wait 2s
+click 300 196
+wait 2s
+click 690 455
+wait 8s
+click 690 455
+wait 45s
+key F2
+wait 3s
+click 250 390
+wait 1s
+text test1
+wait 1s
+log before the save
+click 608 390
+wait 5s
+shot save1
+key Escape
+wait 5s
+log after the save
+quit

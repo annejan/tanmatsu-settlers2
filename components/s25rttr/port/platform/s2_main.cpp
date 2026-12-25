@@ -87,12 +87,9 @@ bool isCompleteSave(const bfs::path& path)
         BinaryFile file;
         if(!file.open(path, OpenFileMode::Read) || !save.load(file, SaveGameDataToLoad::HeaderAndSettings))
             return false;
-        if(file.readUnsignedInt() != 1u) // compressed: this port writes nothing else
-            return false;
-        file.readUnsignedInt();
-        const unsigned long length = file.readUnsignedInt(), start = file.tell();
+        const unsigned long length = file.readUnsignedInt(), start = file.tell(); // 1: compressed, not from this port
         file.seek(0, SEEK_END);
-        return length != 0 && file.tell() == start + length;
+        return length > 1 && file.tell() == start + length;
     } catch(const std::exception&)
     {
         return false;

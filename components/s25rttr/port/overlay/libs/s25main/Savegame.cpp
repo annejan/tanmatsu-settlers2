@@ -2,14 +2,16 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Changed for the Tanmatsu port: the game data is compressed while it is written and read, without a second copy, and a
-// new file takes the place of the old one only when it is complete.
+// Changed for the Tanmatsu port: the game data is written as it is and unpacked while it is read, without a second copy,
+// and a new file takes the place of the old one only when it is complete.
 
 #include "Savegame.h"
 #include "gameTypes/CompressedData.h"
 #include "s25util/BinaryFile.h"
+#include "s25util/Log.h"
 #include <boost/filesystem/operations.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <new>
 #include <stdexcept>
@@ -46,6 +48,7 @@ bool Savegame::save(const boost::filesystem::path& filepath, const std::string& 
     tmpPath += ".tmp";
     boost::system::error_code ec;
     bool complete = false;
+    const auto start = std::chrono::steady_clock::now();
     try
     {
         BinaryFile file;
@@ -63,6 +66,8 @@ bool Savegame::save(const boost::filesystem::path& filepath, const std::string& 
         // FAT can't rename to a file that exists
         boost::filesystem::remove(filepath, ec);
         boost::filesystem::rename(tmpPath, filepath);
+        LOG.write("Savegame: %1% bytes written in %2% ms\n") % fileSize
+          % std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
     } catch(const std::exception&)
     {
         // Keep complete data if the old file is gone
@@ -140,27 +145,12 @@ bool Savegame::readExtHeader(BinaryFile& file)
 
 void Savegame::writeGameData(BinaryFile& file)
 {
-    file.writeUnsignedInt(1); // Compressed flag for compatibility
+    // Not compressed: that costs time and 1.2 MB of memory, and the card has room. A length in the place of the
+    // compressed flag is what old savegames have. Upstream reads it too.
     file.writeUnsignedInt(sgd.getLength());
-    const auto lengthPos = file.tell();
-    file.writeUnsignedInt(0); // Compressed length, not known yet
-
-    unsigned pos = 0, compressedLength = 0;
-    CompressedData::compress(
-      [this, &pos](char* buffer, size_t size) {
-          size = std::min<size_t>(size, sgd.getLength() - pos);
-          std::copy_n(sgd.getData() + pos, size, buffer);
-          pos += size;
-          return size;
-      },
-      [&file, &compressedLength](const char* data, size_t size) {
-          file.writeRawData(data, size);
-          compressedLength += size;
-      });
-
-    file.seek(lengthPos, SEEK_SET);
-    file.writeUnsignedInt(compressedLength);
-    file.seek(0, SEEK_END);
+    constexpr unsigned pieceSize = 16 * 1024;
+    for(unsigned pos = 0; pos < sgd.getLength(); pos += pieceSize)
+        file.writeRawData(sgd.getData() + pos, std::min(pieceSize, sgd.getLength() - pos));
 }
 
 bool Savegame::readGameData(BinaryFile& file)

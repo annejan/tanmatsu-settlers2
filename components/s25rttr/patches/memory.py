@@ -265,6 +265,12 @@ EDITS = [
      "    // Measured: 53 to 68 bytes for each point of the map after 30000 to 40000 game frames\n"
      "    reserve(prodOfComponents(gw.getSize()) * 64u + 65536u);\n"),
 
+    # The longest stop of the game: say in the log what it was spent on
+    (_CLIENT, "        save.sgd.makeSnapshot(*game);\n",
+     "        const auto snapshotStart = std::chrono::steady_clock::now();\n        save.sgd.makeSnapshot(*game);\n"
+     "        LOG.write(\"Savegame: %1% bytes collected in %2% ms\\n\") % save.sgd.getLength()\n"
+     "          % std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - snapshotStart).count();\n"),
+
     # FAT refuses these characters, and the title of campaign mission 4 has a colon
     (_CLIENT, '            filename = mapinfo.title + " (" + _("Auto-Save") + ").sav";\n',
      '            filename = mapinfo.title + " (" + _("Auto-Save") + ").sav";\n'
