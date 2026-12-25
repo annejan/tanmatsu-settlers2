@@ -45,6 +45,8 @@ CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
 CONFIG_CACHE_L2_CACHE_256KB=y
 CONFIG_SPIRAM_MEMTEST=n
 CONFIG_FATFS_MAX_LFN=255
+# The engine's file names are UTF-8: a savegame has the same name on a PC.
+CONFIG_FATFS_API_ENCODING_UTF_8=y
 
 # No serial console on the Tanmatsu: after a crash, start again (the next run
 # logs the reset reason to the SD card) instead of halting on a frozen screen.

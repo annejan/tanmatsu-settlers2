@@ -7,6 +7,7 @@
 #include "GameManager.h"
 #include "RTTR_Version.h"
 #include "RttrConfig.h"
+#include "Savegame.h"
 #include "Settings.h"
 #include "WindowManager.h"
 #include "drivers/AudioDriverWrapper.h"
@@ -14,6 +15,7 @@
 #include "files.h"
 #include "ogl/glAllocator.h"
 #include "libsiedler2/libsiedler2.h"
+#include "s25util/BinaryFile.h"
 #include "s25util/FileWriter.h"
 #include "s25util/LocaleHelper.h"
 #include "s25util/Log.h"
@@ -76,9 +78,30 @@ void makeFolders()
     }
 }
 
+/// Reads the header and compares the length of the game's data with the size of the file
+bool isCompleteSave(const bfs::path& path)
+{
+    try
+    {
+        Savegame save;
+        BinaryFile file;
+        if(!file.open(path, OpenFileMode::Read) || !save.load(file, SaveGameDataToLoad::HeaderAndSettings))
+            return false;
+        if(file.readUnsignedInt() != 1u) // compressed: this port writes nothing else
+            return false;
+        file.readUnsignedInt();
+        const unsigned long length = file.readUnsignedInt(), start = file.tell();
+        file.seek(0, SEEK_END);
+        return length != 0 && file.tell() == start + length;
+    } catch(const std::exception&)
+    {
+        return false;
+    }
+}
+
 /// Savegame::save writes to *.sav.tmp, removes the old file and renames, because FAT cannot rename over a file. When the
 /// power goes between the last two, only the complete *.sav.tmp is left: it gets its name here. With a *.sav beside it, it
-/// is half a file and goes. A new name that was cut off while writing looks the same; the load window then refuses it.
+/// is half a file and goes. A new name that was cut off while writing goes too.
 void finishSaves()
 {
     const std::string end = ".sav.tmp";
@@ -94,7 +117,7 @@ void finishSaves()
     {
         bfs::path save = path;
         save.replace_extension();
-        if(bfs::exists(save, ec))
+        if(bfs::exists(save, ec) || !isCompleteSave(path))
             bfs::remove(path, ec);
         else
             bfs::rename(path, save, ec);

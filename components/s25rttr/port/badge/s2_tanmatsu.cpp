@@ -28,6 +28,7 @@ extern "C" {
 #include "tpk_display.h"
 #include "tpk_profiler.h"
 #include "tpk_sdlog.h"
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -105,6 +106,9 @@ void unpackProgress(const char* name, unsigned percent)
     if(now - last < 250000 && percent < 100)
         return;
     last = now;
+#ifndef S2_RELEASE
+    s2_autotest_alive();
+#endif
     s2_screen_progress("Unpacking the game's files. This is done once and takes some minutes.", name, percent);
 }
 
@@ -166,6 +170,15 @@ private:
 
 std::atomic<bool> probeWanted{false};
 std::atomic<uint32_t> largestPsram{0};
+// The heap's own lowest values. s2_probe_memory() takes nearly all of the
+// PSRAM for a moment, so it reads them before and starts them again after.
+std::atomic<uint32_t> lowestPsram{UINT32_MAX}, lowestInternal{UINT32_MAX};
+
+void readLowest()
+{
+    lowestPsram = std::min<uint32_t>(lowestPsram, heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM));
+    lowestInternal = std::min<uint32_t>(lowestInternal, heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+}
 
 // Every 10 seconds, in two lines: the log takes 255 characters a line.
 void heartbeatTask(void*)
@@ -204,9 +217,9 @@ void heartbeatTask(void*)
         }
         ESP_LOGI(TAG, "alive: internal %u free (block %u, lowest %u), PSRAM %u free (block %u, lowest %u); stack left: game %u, music %u",
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)block,
-                 (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)lowestInternal.load(),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)largestPsram.load(),
-                 (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM),
+                 (unsigned)lowestPsram.load(),
                  gameTask != nullptr ? (unsigned)uxTaskGetStackHighWaterMark(gameTask) : 0u, a.musicStackLeft);
         tpk_sdlog_sync();
     }
@@ -230,6 +243,7 @@ void gameMain(void*)
     prepareFiles();
 
 #ifndef S2_RELEASE
+    s2_autotest_begin();
     static LogBuffer logBuffer;
     std::cout.rdbuf(&logBuffer);
     std::cerr.rdbuf(&logBuffer);
@@ -288,6 +302,7 @@ void s2_probe_memory()
     // ESP-IDF finds the largest block with a walk over the whole heap, which
     // stops both cores for so long that the panel blinks. A request for a
     // size takes a few microseconds.
+    readLowest();
     probing = xTaskGetCurrentTaskHandle();
     size_t low = 0, high = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     while(high - low > 64 * 1024)
@@ -297,6 +312,7 @@ void s2_probe_memory()
         heap_caps_free(p);
         (p ? low : high) = size;
     }
+    heap_caps_monitor_local_minimum_free_size_start(); // the lowest values start again from here
     probing = nullptr;
     largestPsram = low;
 }

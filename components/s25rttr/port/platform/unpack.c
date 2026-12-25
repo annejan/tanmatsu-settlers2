@@ -388,6 +388,9 @@ static bool tar_header(unpacker* u, const uint8_t* h) {
             return member_path(u, h, &skip) && (skip || make_folders(u, true));
         case 'x':
         case 'g':
+            if (size > LONG_BLOCK) {  // a name could be in the part that does not fit
+                return fail(u, "the archive has long extra headers: make it with tar --format=ustar");
+            }
             u->extra_len = 0;
             u->state     = TAR_EXTRA;
             return true;

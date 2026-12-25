@@ -19,6 +19,7 @@
 #include "bsp/storage.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -85,13 +86,11 @@ static esp_err_t mount_sd_card(void) {
 }
 
 void app_main(void) {
-    const bool crashed = tpk_crashlog_pending();
-#if !CONFIG_TPK_CRASHLOG
-    // Without the panic wrapper nothing clears the app slot after a crash.
-    if (tpk_crashlog_previous_reset_crashed()) {
-        bsp_device_restart_to_launcher();
-    }
+#ifndef S2_RELEASE
+    s2_autotest_guard();
 #endif
+    // A watchdog reset can come without a record: that run is over too.
+    const bool crashed = tpk_crashlog_pending() || tpk_crashlog_previous_reset_crashed();
 
     // Never erase NVS here: the launcher's settings (WiFi) live in it.
     nvs_flash_init();
@@ -137,6 +136,7 @@ void app_main(void) {
     tpk_crashlog_report_stall();
     tpk_sdlog_flush();
     if (crashed) {
+        ESP_LOGW(TAG, "The previous run crashed (reset reason %d)", (int)esp_reset_reason());
         // This run only reports the crash of the previous one.
         tpk_sdlog_stop();
         bsp_device_restart_to_launcher();

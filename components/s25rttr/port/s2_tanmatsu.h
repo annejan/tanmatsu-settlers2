@@ -38,8 +38,11 @@ void s2_screen_end(void);
 
 #ifndef S2_RELEASE
 // Debug builds: reads S2_GAME_DIR/autotest.txt, renames it to autotest.done
-// and starts its time limit (badge/s2_autotest.cpp has the commands).
+// (badge/s2_autotest.cpp has the commands).
 void s2_autotest_load(void);
+// First thing in app_main(): a timer that goes back to the launcher when
+// nobody is at the badge, so that badgelink can reach it again.
+void s2_autotest_guard(void);
 #endif
 
 #ifdef __cplusplus

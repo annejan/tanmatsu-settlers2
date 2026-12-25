@@ -265,6 +265,12 @@ EDITS = [
      "    // Measured: 53 to 68 bytes for each point of the map after 30000 to 40000 game frames\n"
      "    reserve(prodOfComponents(gw.getSize()) * 64u + 65536u);\n"),
 
+    # FAT refuses these characters, and the title of campaign mission 4 has a colon
+    (_CLIENT, '            filename = mapinfo.title + " (" + _("Auto-Save") + ").sav";\n',
+     '            filename = mapinfo.title + " (" + _("Auto-Save") + ").sav";\n'
+     '        for(char& c : filename)\n        {\n'
+     '            if(static_cast<unsigned char>(c) < 0x20 || std::string("<>:\\"/\\\\|?*").find(c) != std::string::npos)\n'
+     "                c = '_';\n        }\n"),
     # What is only needed until the game runs
     (_CLIENT, "    mapinfo.mapData.clear();\n}\n",
      "    mapinfo.mapData.clear();\n    mapinfo.luaData.clear();\n"

@@ -58,4 +58,10 @@ const char* s2_video_error();
 #ifndef S2_RELEASE
 // Game task, once a picture. False when the script is over.
 bool s2_autotest_step(S2Keys& keys);
+// The files are ready and the engine starts: the script's limit counts from here.
+void s2_autotest_begin();
+// The files are still being unpacked: the guard waits longer.
+void s2_autotest_alive();
+// Somebody pressed a key: a game without a script may stay.
+void s2_autotest_person();
 #endif

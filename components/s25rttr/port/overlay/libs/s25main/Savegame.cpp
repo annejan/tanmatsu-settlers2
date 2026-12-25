@@ -11,6 +11,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <algorithm>
 #include <cstdio>
+#include <new>
 #include <stdexcept>
 
 std::string Savegame::getSignature() const
@@ -44,24 +45,28 @@ bool Savegame::save(const boost::filesystem::path& filepath, const std::string& 
     boost::filesystem::path tmpPath = filepath;
     tmpPath += ".tmp";
     boost::system::error_code ec;
+    bool complete = false;
     try
     {
         BinaryFile file;
-        if(!file.open(tmpPath, OpenFileMode::Write) || !save(file, mapName))
-            return false;
+        // The callers show the text of an exception, not a result of false
+        if(!file.open(tmpPath, OpenFileMode::Write))
+            throw std::runtime_error("Could not open " + tmpPath.string());
+        save(file, mapName);
         file.seek(0, SEEK_END);
         const auto fileSize = file.tell();
         file.close();
         // The last bytes are written by close, which does not tell about errors
         if(boost::filesystem::file_size(tmpPath, ec) != fileSize || ec)
             throw std::runtime_error("Unknown error during writing " + tmpPath.string());
+        complete = true;
         // FAT can't rename to a file that exists
         boost::filesystem::remove(filepath, ec);
         boost::filesystem::rename(tmpPath, filepath);
     } catch(const std::exception&)
     {
-        // Keep the data if the old file is gone
-        if(boost::filesystem::exists(filepath, ec))
+        // Keep complete data if the old file is gone
+        if(!complete || boost::filesystem::exists(filepath, ec))
             boost::filesystem::remove(tmpPath, ec);
         throw;
     }
@@ -104,8 +109,14 @@ bool Savegame::load(BinaryFile& file, const SaveGameDataToLoad what)
             return true;
 
         readGameData(file);
-    } catch(const std::runtime_error& e)
+    } catch(const std::bad_alloc&)
     {
+        sgd.clear();
+        lastErrorMsg = "Not enough memory";
+        return false;
+    } catch(const std::exception& e)
+    {
+        sgd.clear();
         lastErrorMsg = e.what();
         return false;
     }
@@ -156,10 +167,18 @@ bool Savegame::readGameData(BinaryFile& file)
 {
     sgd.clear();
     const auto compressedFlagOrSize = file.readUnsignedInt();
+    // A damaged length must not ask for more memory than there is
+    const auto pos = file.tell();
+    file.seek(0, SEEK_END);
+    const auto bytesInFile = file.tell() - pos;
+    file.seek(pos, SEEK_SET);
+    constexpr unsigned maxLength = 64u << 20;
     if(compressedFlagOrSize == 1u)
     {
         const auto uncompressedLength = file.readUnsignedInt();
         auto bytesLeft = file.readUnsignedInt();
+        if(uncompressedLength > maxLength || bytesLeft > bytesInFile - 8u)
+            throw std::runtime_error("The savegame is damaged");
         sgd.reserve(uncompressedLength);
         CompressedData::decompress(
           [&file, &bytesLeft](char* buffer, size_t size) {
@@ -172,7 +191,8 @@ bool Savegame::readGameData(BinaryFile& file)
         file.seek(bytesLeft, SEEK_CUR);
     } else
     { // Old savegames have a size here which is always bigger than 1
-        RTTR_Assert(compressedFlagOrSize > 1u);
+        if(compressedFlagOrSize < 1u || compressedFlagOrSize > bytesInFile)
+            throw std::runtime_error("The savegame is damaged");
         file.readRawData(sgd.getDataWritable(compressedFlagOrSize), compressedFlagOrSize);
     }
     return true;

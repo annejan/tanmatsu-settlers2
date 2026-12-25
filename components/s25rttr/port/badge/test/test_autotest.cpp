@@ -57,7 +57,13 @@ void run(const char* text)
     timerUs = 0;
     if(text)
         std::ofstream("card/autotest.txt") << text;
+    guard = nullptr;
+    scriptLimit = 0;
+    s2_autotest_guard();
+    CHECK(timerUs == 300000000ULL);
     s2_autotest_load();
+    CHECK(tasks == 0); // the script's limit waits for the files
+    s2_autotest_begin();
 }
 } // namespace
 
@@ -77,13 +83,20 @@ int xTaskCreatePinnedToCore(void (*task)(void*), const char*, uint32_t, void* ar
     std::thread(task, arg).detach();
     return pdPASS;
 }
-int esp_timer_create(const esp_timer_create_args_t*, esp_timer_handle_t*)
+int esp_timer_create(const esp_timer_create_args_t*, esp_timer_handle_t* timer)
 {
+    static char any;
+    *timer = reinterpret_cast<esp_timer_handle_t>(&any);
     return ESP_OK;
 }
 int esp_timer_start_once(esp_timer_handle_t, uint64_t us)
 {
     timerUs = us;
+    return ESP_OK;
+}
+int esp_timer_stop(esp_timer_handle_t)
+{
+    timerUs = 0;
     return ESP_OK;
 }
 void tpk_sdlog_sync(void) {}
@@ -108,15 +121,22 @@ int main()
     MouseCoords mouse(400, 240);
     S2Keys keys(e, mouse, 800, 480);
 
-    // No file: a normal game, without a limit
+    // No file: a normal game. The guard waits for a person.
     run(nullptr);
-    CHECK(tasks == 0 && timerUs == 0 && !there("card/shots"));
+    CHECK(tasks == 0 && timerUs == 300000000ULL && !there("card/shots"));
     CHECK(s2_autotest_step(keys));
+    s2_autotest_person();
+    CHECK(timerUs == 0);
+    s2_autotest_alive(); // must not bring it back
+    s2_autotest_person();
+    CHECK(timerUs == 0);
 
     // The whole script, long before the limit
     run("limit 2000\r\nkey a\r\nshot menu\r\nshot\r\nwait 3s\r\nkey b\r\nquit\r\n");
     CHECK(there("card/autotest.done") && !there("card/autotest.txt") && there("card/shots"));
     CHECK(tasks == 1 && timerUs == 2015000000ULL);
+    s2_autotest_person(); // a key does not end the limit of a script
+    CHECK(timerUs == 2015000000ULL);
     int pictures = 0;
     while(s2_autotest_step(keys) && ++pictures < 100000)
         std::this_thread::sleep_for(std::chrono::microseconds(100));

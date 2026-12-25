@@ -99,6 +99,9 @@ void inputTask(void* arg)
         item.t = esp_timer_get_time();
         if(got && translate(event, item))
         {
+#ifndef S2_RELEASE
+            s2_autotest_person();
+#endif
             // The second press while the first is not answered: the game
             // hangs, or loads for a long time.
             if(item.kind == Kind::Power && ++powerPresses > 1)
@@ -122,6 +125,10 @@ void inputTask(void* arg)
                 item.wheel = static_cast<int8_t>(wheel);
                 item.buttons = lastButtons = buttons;
                 item.changed = changed;
+#ifndef S2_RELEASE
+                if(changed != 0)
+                    s2_autotest_person();
+#endif
                 put(item);
                 moveX = moveY = 0;
             }

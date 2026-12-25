@@ -3,13 +3,18 @@
 //
 // Debug builds play a script from the card, for tests without a person at
 // the badge. /sd/settlers2/autotest.txt:
-//   limit 300       seconds from the start of the app, in the first line
+//   limit 300       seconds from the start of the engine, in the first line
 //   wait 5s         without a unit it is a number of pictures
 //   shot menu       /sd/settlers2/shots/menu.bmp; without a name shot01.bmp
 //   ...             the other commands are in s2_script.h
 // The file becomes autotest.done before anything of it runs, so a crash does
-// not play it again. When that fails, only the limit counts. At the end of the script the game stops the normal way,
-// at the limit a task of its own leaves, whatever the game does.
+// not play it again. When that fails, only the limit counts. At the end of
+// the script the game stops the normal way, at the limit a task of its own
+// leaves, whatever the game does.
+//
+// A debug build never stays on the badge for ever without a person there: the
+// guard goes back to the launcher, where badgelink works, also when there is
+// no script. A key or a mouse click ends the guard of a game without a script.
 
 #include "s2_tanmatsu.h"
 
@@ -25,6 +30,7 @@
 #include "freertos/task.h"
 #include "tpk_sdlog.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -42,6 +48,18 @@ constexpr unsigned graceSeconds = 15;
 
 S2Script* script;
 int64_t started;
+unsigned scriptLimit = 0; // seconds; 0: no script
+std::atomic<esp_timer_handle_t> guard{nullptr};
+
+// Starts the guard's time again.
+void setGuard(unsigned seconds)
+{
+    const esp_timer_handle_t timer = guard;
+    if(!timer)
+        return;
+    esp_timer_stop(timer);
+    esp_timer_start_once(timer, seconds * 1000000ULL);
+}
 
 float seconds()
 {
@@ -59,14 +77,7 @@ void limitTask(void* arg)
 
 void startLimit(unsigned limit)
 {
-    const esp_timer_create_args_t args = {.callback = [](void*) { bsp_device_restart_to_launcher(); },
-                                          .arg = nullptr,
-                                          .dispatch_method = ESP_TIMER_TASK,
-                                          .name = "s2-limit",
-                                          .skip_unhandled_events = false};
-    esp_timer_handle_t timer = nullptr;
-    if(esp_timer_create(&args, &timer) == ESP_OK)
-        esp_timer_start_once(timer, (limit + graceSeconds) * 1000000ULL);
+    setGuard(limit + graceSeconds);
     if(xTaskCreatePinnedToCore(limitTask, "s2-limit", 8192, reinterpret_cast<void*>(static_cast<uintptr_t>(limit)), 18,
                                nullptr, 1)
        != pdPASS)
@@ -93,12 +104,54 @@ void note(const char* words)
 }
 } // namespace
 
+extern "C" void s2_autotest_guard(void)
+{
+    const esp_timer_create_args_t args = {.callback = [](void*) { bsp_device_restart_to_launcher(); },
+                                          .arg = nullptr,
+                                          .dispatch_method = ESP_TIMER_TASK,
+                                          .name = "s2-guard",
+                                          .skip_unhandled_events = false};
+    esp_timer_handle_t timer = nullptr;
+    if(esp_timer_create(&args, &timer) != ESP_OK)
+        return;
+    guard = timer;
+    setGuard(defaultLimit);
+}
+
+void s2_autotest_alive()
+{
+    setGuard(defaultLimit);
+}
+
+void s2_autotest_person()
+{
+    if(scriptLimit != 0)
+        return;
+    const esp_timer_handle_t timer = guard.exchange(nullptr);
+    if(!timer)
+        return;
+    esp_timer_stop(timer);
+    ESP_LOGI(TAG, "A person plays: no time limit");
+}
+
+void s2_autotest_begin()
+{
+    started = esp_timer_get_time();
+    if(scriptLimit != 0)
+        startLimit(scriptLimit);
+    else
+        setGuard(defaultLimit);
+}
+
 extern "C" void s2_autotest_load(void)
 {
     started = esp_timer_get_time();
     FILE* f = fopen(source, "rb");
     if(!f)
+    {
+        ESP_LOGI(TAG, "No autotest.txt: back to the launcher after %u s without a key", defaultLimit);
         return;
+    }
     std::string text(16384, '\0');
     text.resize(fread(&text[0], 1, text.size(), f));
     fclose(f);
@@ -110,7 +163,7 @@ extern "C" void s2_autotest_load(void)
         limit = std::clamp<unsigned long>(strtoul(text.c_str() + 6, nullptr, 10), shortestLimit, longestLimit);
         text.erase(0, std::min(eol + 1, text.size()));
     }
-    startLimit(limit);
+    scriptLimit = limit;
     remove(done); // FAT does not rename over a file
     if(rename(source, done) != 0 && remove(source) != 0)
     {
