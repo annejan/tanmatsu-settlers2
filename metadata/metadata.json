@@ -1,0 +1,28 @@
+{
+  "name": "The Settlers II",
+  "description": "The Settlers II on the Return to the Roots engine. Bring your own data - the DATA and GFX folders of the game (GOG Gold works) in /settlers2/S2 on the SD card.",
+  "repository_url": "https://github.com/annejan/tanmatsu-settlers2",
+  "categories": [
+    "games"
+  ],
+  "version": "0.1.0",
+  "icon": {
+    "16x16": "icon16.png",
+    "32x32": "icon32.png",
+    "64x64": "icon64.png"
+  },
+  "author": "Return to the Roots team - Tanmatsu port by Anne Jan Brouwer",
+  "license_type": "GPL-2.0-or-later AND LGPL-2.1-or-later AND Zlib AND MIT AND BSD-2-Clause",
+  "license_file": "LICENSE",
+  "application": [
+    {
+      "targets": [
+        "tanmatsu"
+      ],
+      "revision": 1,
+      "bsp_version": 2,
+      "type": "appfs",
+      "executable": "settlers2.bin"
+    }
+  ]
+}
