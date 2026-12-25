@@ -1,0 +1,29 @@
+limit 240
+# A save on the largest map, as a1: the first name in the list, which load.txt takes. Run load.txt after it.
+wait 5s
+click 400 100
+wait 3s
+click 220 152
+wait 2s
+click 220 230
+wait 4s
+click 300 285
+wait 2s
+click 690 455
+wait 15s
+click 690 455
+wait 45s
+key F2
+wait 3s
+click 250 390
+wait 1s
+text a1
+wait 1s
+log before the save
+click 608 390
+wait 6s
+shot bigsave
+key Escape
+wait 11s
+log end
+quit

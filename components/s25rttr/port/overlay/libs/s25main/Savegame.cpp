@@ -7,6 +7,7 @@
 
 #include "Savegame.h"
 #include "gameTypes/CompressedData.h"
+#include "read_file.h"
 #include "s25util/BinaryFile.h"
 #include "s25util/Log.h"
 #include <boost/filesystem/operations.hpp>
@@ -55,10 +56,16 @@ bool Savegame::save(const boost::filesystem::path& filepath, const std::string& 
         // The callers show the text of an exception, not a result of false
         if(!file.open(tmpPath, OpenFileMode::Write))
             throw std::runtime_error("Could not open " + tmpPath.string());
-        save(file, mapName);
+        writeAllHeaderData(file, mapName);
+        writePlayerData(file);
+        writeGGS(file);
+        file.writeUnsignedInt(sgd.getLength()); // see writeGameData()
         file.seek(0, SEEK_END);
-        const auto fileSize = file.tell();
+        const auto fileSize = file.tell() + sgd.getLength();
         file.close();
+        // BinaryFile writes 0.3 MB a second on the badge
+        if(!s2AppendTo(tmpPath.string().c_str(), sgd.getData(), sgd.getLength()))
+            throw std::runtime_error("Unknown error during writing " + tmpPath.string());
         // The last bytes are written by close, which does not tell about errors
         if(boost::filesystem::file_size(tmpPath, ec) != fileSize || ec)
             throw std::runtime_error("Unknown error during writing " + tmpPath.string());
@@ -183,7 +190,10 @@ bool Savegame::readGameData(BinaryFile& file)
     { // Old savegames have a size here which is always bigger than 1
         if(compressedFlagOrSize < 1u || compressedFlagOrSize > bytesInFile)
             throw std::runtime_error("The savegame is damaged");
-        file.readRawData(sgd.getDataWritable(compressedFlagOrSize), compressedFlagOrSize);
+        if(!s2ReadFrom(file.getFilePath().string().c_str(), file.tell(), sgd.getDataWritable(compressedFlagOrSize),
+                       compressedFlagOrSize))
+            throw std::runtime_error("Unknown error during reading " + file.getFilePath().string());
+        file.seek(compressedFlagOrSize, SEEK_CUR);
     }
     return true;
 }

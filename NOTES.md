@@ -46,6 +46,9 @@
 - AppFS on 2026-12-25, after the install: settlers2 47 pages (debug), Jedi Knight, Syndicate, Graceloader, 13 pages free.
   Kingdoms, Dark Forces and Prince of Persia went with the human's word; they still start from /sd/apps when there is
   room. Only the human says which app goes.
+- Other sessions share AppFS: the debug build must stay at 47 pages (3,080,192 bytes). Check before every install.
+- 2026-12-25, about 09:15: the owner said to the scrollkeeper session (as that session passed it on) that sound tests
+  on the badge are fine by day.
 - Test without a person: upload `tools/badge-tests/first.txt` as `/sd/settlers2/autotest.txt` before every start. The
   test is silent unless its second line is `sound`. Without the file a debug build leaves after 300 s with no key press.
 - PC tests: `components/s25rttr/port/badge/test/run.sh OUTPUT [MUSIC.ogg]`; scripts of the integrator and the reviewers in
