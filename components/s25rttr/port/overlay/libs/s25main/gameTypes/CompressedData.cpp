@@ -7,8 +7,9 @@
 #include "CompressedData.h"
 #include "FileChecksum.h"
 #include "helpers/format.hpp"
+#include "read_file.h"
 #include "s25util/Log.h"
-#include <boost/nowide/fstream.hpp>
+#include <boost/filesystem/operations.hpp>
 #include <bzlib.h>
 #include <algorithm>
 #include <cstring>
@@ -67,78 +68,43 @@ struct BzStream
 };
 } // namespace
 
+// Server and client are the same program here: the data between them is not packed. Packing a savegame of 2.6 MB twice
+// took most of the 28 s from the choice of the file to the lobby on the badge.
 bool CompressedData::decompressToFile(const boost::filesystem::path& filePath, unsigned* checksum) const
 {
-    boost::nowide::ofstream file(filePath, std::ios::binary);
-
-    if(!file)
+    if(data.size() != uncompressedLength || !s2WriteFile(filePath.string().c_str(), data.data(), data.size()))
     {
         LOG.write("FATAL ERROR: can't write to %1%\n") % filePath;
         return false;
     }
-
-    unsigned sum = 0;
-    try
-    {
-        decompress(
-          readFrom(data),
-          [&](const char* piece, size_t size) {
-              file.write(piece, size);
-              sum += calcChecksumOfBuffer(reinterpret_cast<const uint8_t*>(piece), size);
-          },
-          uncompressedLength);
-    } catch(const std::runtime_error& err)
-    {
-        LOG.write("FATAL ERROR: %1%\n") % err.what();
-        return false;
-    }
-
-    if(!file.flush())
-    {
-        LOG.write("FATAL ERROR: Writing to %1% failed\n") % filePath;
-        return false;
-    }
     if(checksum)
-        *checksum = sum;
+        *checksum = calcChecksumOfBuffer(reinterpret_cast<const uint8_t*>(data.data()), data.size());
     return true;
 }
 
 bool CompressedData::compressFromFile(const boost::filesystem::path& filePath, unsigned* checksum /* = nullptr */)
 {
     clear();
-    boost::nowide::ifstream file(filePath, std::ios::binary);
-    if(!file)
-    {
-        LOG.write("Could not read from %1%\n") % filePath;
-        return false;
-    }
-
-    unsigned sum = 0;
+    boost::system::error_code ec;
+    const auto size = boost::filesystem::file_size(filePath, ec);
+    bool ok = !ec;
     try
     {
-        compress(
-          [&](char* buffer, size_t size) {
-              file.read(buffer, size);
-              const auto numRead = static_cast<size_t>(file.gcount());
-              uncompressedLength += numRead;
-              sum += calcChecksumOfBuffer(reinterpret_cast<const uint8_t*>(buffer), numRead);
-              return numRead;
-          },
-          appendTo(data));
-    } catch(const std::runtime_error& err)
+        if(ok)
+            data.resize(size);
+    } catch(const std::exception&)
     {
-        LOG.write("FATAL ERROR: %1%\n") % err.what();
-        return false;
+        ok = false; // no memory
     }
-    if(file.bad())
+    if(!ok || !s2ReadFrom(filePath.string().c_str(), 0, data.data(), size))
     {
         LOG.write("Could not read from %1%\n") % filePath;
+        clear();
         return false;
     }
-    data.shrink_to_fit();
-
+    uncompressedLength = size;
     if(checksum)
-        *checksum = sum;
+        *checksum = calcChecksumOfBuffer(reinterpret_cast<const uint8_t*>(data.data()), data.size());
     return true;
 }
 

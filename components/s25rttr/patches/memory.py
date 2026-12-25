@@ -277,6 +277,21 @@ EDITS = [
      '        for(char& c : filename)\n        {\n'
      '            if(static_cast<unsigned char>(c) < 0x20 || std::string("<>:\\"/\\\\|?*").find(c) != std::string::npos)\n'
      "                c = '_';\n        }\n"),
+    # The copy is for a client that has only the server's name of the map. A savegame has its place already.
+    # copy_file() moves 0.3 MB a second on the badge.
+    (_CLIENT, "    if(src_path != dstPath)\n    {\n        boost::system::error_code ignoredEc;\n"
+     "        constexpr auto overwriteExisting =\n#if BOOST_VERSION >= 107400\n"
+     "          boost::filesystem::copy_options::overwrite_existing;\n#else\n"
+     "          boost::filesystem::copy_option::overwrite_if_exists;\n#endif\n"
+     "        copy_file(src_path, dstPath, overwriteExisting, ignoredEc);\n    }\n",
+     "    if(src_path == dstPath)\n        return;\n    size_t size = 0;\n"
+     "    const auto data = s2ReadFile(src_path.string().c_str(), size);\n"
+     "    if(!data || !s2WriteFile(dstPath.string().c_str(), data.get(), size))\n"
+     "        LOG.write(\"Could not copy %1%\\n\") % src_path;\n"),
+    (_CLIENT, "    copyFileIfPathDifferent(map.map_path, playedMapPath);\n",
+     "    if(map.map_type != MapType::Savegame)\n        copyFileIfPathDifferent(map.map_path, playedMapPath);\n"),
+    (_CLIENT, '#include "GameClient.h"\n', '#include "GameClient.h"\n#include "read_file.h"\n'),
+
     # What is only needed until the game runs
     (_CLIENT, "    mapinfo.mapData.clear();\n}\n",
      "    mapinfo.mapData.clear();\n    mapinfo.luaData.clear();\n"

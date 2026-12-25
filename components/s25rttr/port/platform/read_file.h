@@ -24,4 +24,5 @@ S2FileData s2ReadFile(const char* path, std::size_t& size);
 // through a buffer of 64 KB that suits the card. False with errno set when
 // not all of it was read or written.
 bool s2ReadFrom(const char* path, std::size_t pos, void* data, std::size_t size);
+bool s2WriteFile(const char* path, const void* data, std::size_t size); // a new file, or in place of the old one
 bool s2AppendTo(const char* path, const void* data, std::size_t size);

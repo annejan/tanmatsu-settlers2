@@ -67,6 +67,12 @@ bool s2ReadFrom(const char* path, std::size_t pos, void* data, std::size_t size)
     });
 }
 
+bool s2WriteFile(const char* path, const void* data, std::size_t size)
+{
+    const int fd = ::open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    return fd >= 0 && ::close(fd) == 0 && s2AppendTo(path, data, size);
+}
+
 bool s2AppendTo(const char* path, const void* data, std::size_t size)
 {
     const int fd = ::open(path, O_WRONLY);

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Changed for the Tanmatsu port: bzip2 level 1 (1.2 MB of work memory in place of 7.6 MB) and no copy of the
-// uncompressed data.
+// uncompressed data. compressFromFile() and decompressToFile() keep the data as it is.
 
 #pragma once
 
