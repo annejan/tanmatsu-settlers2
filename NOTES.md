@@ -103,6 +103,10 @@ obvious. The app package is now on the card too, in /sd/apps/com.annejan.settler
 Release build of 7693bea (2,882,816 bytes, 44 pages): installed in AppFS and /sd/apps, starts and reaches the menu. The
 human: "perfect", then "tiem for release".
 
+Release 0.1.0 (2026-12-25): tag v0.1.0 = 90df3e3. The CI binary (2,882,816 bytes, crc32 0xd60ad01c) is installed in AppFS and
+was started: main menu, 35 s, back with `badge_recover`. App store: Nicolai-Electronics/app-repository#364. CI takes 13.5
+minutes a run. The copy in /sd/apps/com.annejan.settlers2 was gone at that install, removed by someone else.
+
 On 2026-12-25 the history was rewritten once, before any push, to take folder paths of the PC out of old scout reports.
 The commit ids in this file are the new ones.
 

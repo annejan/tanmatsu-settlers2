@@ -25,7 +25,8 @@ second.
 Not tried yet: a whole mission, long games.
 
 You need your own copy of the game. The app and this repository contain no
-game data.
+game data. Version 0.1.0 is on its way to the badge's app store
+([pull request](https://github.com/Nicolai-Electronics/app-repository/pull/364)).
 
 ## Game data
 
