@@ -4,6 +4,10 @@
 - 2026-12-25: "the file is in the downloads . . /port-game I'd say":
   `~/Downloads/setup_the_settlers_2_gold_1.5.1_(30319).exe` (GOG Gold 1.51). Nothing else said yet.
 
+- 2026-12-25: "not near computer use other means to copy", "know I can't press any buttons": copy over
+  badgelink; until the human is back every badge step must work with no key press and must leave the badge
+  in badgelink mode. No start of an untested build that could loop or hang without a way back over USB.
+
 ## Defaults told to the human (no objection seen yet)
 - Engine RttR, 800x480, USB mouse plus keys, GPL-2.0-or-later with REUSE, no push before the human says so.
 
@@ -14,6 +18,11 @@
 - Scaffold: tanmatsu-homm2 f7dba7e (committed state). Kit: tanmatsu-port-kit 8a93df8.
 - Slug `com.annejan.settlers2`, release macro `S2_RELEASE`, port file prefix `s2_`, component `s25rttr`.
 - Data on the card: `/sd/settlers2/S2/{DATA,GFX}` (the game) and `/sd/settlers2/RTTR` (the engine's files).
+
+- Copy to the card as archives, one `fs_upload` each (the tool takes one file a call, the game has 291):
+  `/sd/settlers2/s2data.tgz`, 12,183,001 bytes, sha256 d8e2aaae...e137d0, holds `S2/DATA` and `S2/GFX` (37 MB
+  unpacked, checked identical on the PC). The app must unpack `*.tgz` in its folder at the start, before the
+  "game data not found" check: ustar, gzip. NOT WRITTEN YET. RttR's own files go the same way later.
 
 ## Fit check (PC, 2026-12-25)
 - Code: all engine files with the badge compiler at -Os, trial link with --gc-sections: text, rodata and unwind
