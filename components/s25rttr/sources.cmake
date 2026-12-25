@@ -35,7 +35,7 @@ macro(s2_engine tree)
 
     set(S2_INCLUDES ${S2_HERE}/port/shim ${S2_HERE}/port/gen ${S2_HERE}/port/render ${S2_HERE}/port/terrain
         ${S2_HERE}/port/platform ${S2_BOOST} ${tree}/external/kaguya/include)
-    foreach(d libs/common/include libs/driver/include libs/libGamedata libs/rttrConfig/include libs/rttrConfig/src
+    foreach(d libs/common/include libs/driver/include libs/libGamedata libs/rttrConfig/src
               libs/s25main external/libendian/include external/libendian/src external/liblobby/include
               external/liblobby/src external/libsiedler2/include external/libsiedler2/src
               external/libutil/libs/common/include external/libutil/libs/common/src
