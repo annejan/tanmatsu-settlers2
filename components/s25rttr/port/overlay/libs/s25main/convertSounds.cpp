@@ -1,4 +1,7 @@
-// Draft: in place of libs/s25main/convertSounds.cpp (no libsamplerate).
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// In place of libs/s25main/convertSounds.cpp (no libsamplerate).
 // Only the rate goes into the header; the mixer resamples while it plays.
 #include "convertSounds.h"
 #include <libsiedler2/Archiv.h>

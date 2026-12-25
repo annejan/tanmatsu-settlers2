@@ -6,12 +6,16 @@
 #include <string.h>
 
 #ifdef ESP_PLATFORM
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
+// A line of code that falls out of the L2 cache comes back from the flash, which takes longer than one from PSRAM.
+#define RD_HOT IRAM_ATTR __attribute__((noinline))
 // Small blocks would go to the internal RAM first, and there are thousands of sprites.
 static void* rd_alloc(size_t n) {
     return heap_caps_malloc_prefer(n, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_8BIT);
 }
 #else
+#define RD_HOT
 static void* rd_alloc(size_t n) {
     return malloc(n);
 }
@@ -26,7 +30,35 @@ rd_counters rd_last_frame;
 
 static rd_counters count;
 
+int  rd_lines = RD_ALL;
+bool rd_can_open;
+
+static int (*open_lines)(int line);
+static uint16_t clear_color;
+
+void rd_open(int (*paint)(int line)) {
+    open_lines = paint;
+    rd_lines   = 0;
+}
+
+void rd_need_slow(int line) {
+    const int height = rd_screen.height;
+    if (open_lines) {
+        rd_lines = open_lines(line < height ? line : height);
+    }
+    if (!open_lines || rd_lines >= height) {
+        open_lines = NULL;
+        rd_lines   = RD_ALL;
+    }
+}
+
+void rd_finish(void) {
+    rd_need(RD_ALL);
+    rd_can_open = true;
+}
+
 void rd_set_picture(uint16_t* px, int stride, int width, int height) {
+    rd_need(RD_ALL);
     rd_screen = (rd_target){.px = px, .stride = stride, .width = width, .height = height};
     if (px) {
         rd_screen.cx1 = width;
@@ -97,11 +129,32 @@ static bool clip_sprite(const rd_target* t, const rd_sprite* s, int* x, int* y, 
         ++count.culled;
         return false;
     }
+    rd_need(*y + *row1);
     ++count.sprites;
     return true;
 }
 
-void rd_sprite_draw(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, const uint16_t pal[256],
+// Two shadow pixels at a time: no channel borrows from the next.
+static inline uint16_t* shadow_run(uint16_t* d, unsigned n) {
+    if (n && ((uintptr_t)d & 2)) {
+        *d = rd_shadow565(*d);
+        ++d;
+        --n;
+    }
+    for (; n >= 2; n -= 2, d += 2) {
+        uint32_t v;
+        memcpy(&v, __builtin_assume_aligned(d, 4), 4);
+        v -= (v >> 2) & 0x39E739E7;
+        memcpy(__builtin_assume_aligned(d, 4), &v, 4);
+    }
+    if (n) {
+        *d = rd_shadow565(*d);
+        ++d;
+    }
+    return d;
+}
+
+RD_HOT void rd_sprite_draw(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, const uint16_t pal[256],
                     const uint16_t shade[4]) {
     int left, right;
     if (!clip_sprite(t, s, &x, &y, &row0, &row1, &left, &right)) {
@@ -145,9 +198,7 @@ void rd_sprite_draw(const rd_target* t, const rd_sprite* s, int x, int y, int ro
                         p += n;
                     }
                 } else if (op >= T_SHADOW << 6) {
-                    for (; d < e; ++d) {
-                        *d = rd_shadow565(*d);
-                    }
+                    shadow_run(d, n);
                 } else if (shade) {
                     while (d < e) {
                         *d++ = shade[*p++];
@@ -174,8 +225,8 @@ void rd_sprite_draw(const rd_target* t, const rd_sprite* s, int x, int y, int ro
                     pixels += (unsigned)(b - a);
                 }
                 if (op >= T_SHADOW << 6) {
-                    for (int i = a; i < b; ++i) {
-                        line[i] = rd_shadow565(line[i]);
+                    if (b > a) {
+                        shadow_run(line + a, (unsigned)(b - a));
                     }
                 } else {
                     const uint16_t* table = op < 64 ? pal : shade;
@@ -193,7 +244,7 @@ void rd_sprite_draw(const rd_target* t, const rd_sprite* s, int x, int y, int ro
     count.pixels += pixels;
 }
 
-void rd_sprite_solid(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, uint32_t color) {
+RD_HOT void rd_sprite_solid(const rd_target* t, const rd_sprite* s, int x, int y, int row0, int row1, uint32_t color) {
     int left, right;
     if (color >> 24 == 0 || !clip_sprite(t, s, &x, &y, &row0, &row1, &left, &right)) {
         return;
@@ -220,8 +271,8 @@ void rd_sprite_solid(const rd_target* t, const rd_sprite* s, int x, int y, int r
                 count.pixels += (unsigned)(b - i);
             }
             if (color == 0x40000000) {
-                for (; i < b; ++i) {
-                    line[i] = rd_shadow565(line[i]);
+                if (b > i) {
+                    shadow_run(line + i, (unsigned)(b - i));
                 }
             } else {
                 for (; i < b; ++i) {
@@ -367,6 +418,7 @@ void rd_sprite_scaled(const rd_target* t, const rd_sprite* s, int sx, int sy, in
     if (!s->h || sw <= 0 || sh <= 0 || !clip_area(t, dst, &a) || !slow_ready(sw)) {
         return;
     }
+    rd_need(a.y1);
     ++count.sprites;
     const unsigned a32 = alpha32(alpha), s32 = alpha32(solid ? solid >> 24 : 0x40 * alpha / 255);
     const uint16_t one = rd_rgb565(solid >> 16 & 255, solid >> 8 & 255, solid & 255);  // black without solid
@@ -455,6 +507,63 @@ static void image_smooth(const rd_target* t, const rd_image* img, rd_rect dst, r
     }
 }
 
+// One line of palette numbers at full brightness. column: the source column
+// of each pixel, NULL for one after the other. key: the clear number or -1.
+RD_HOT static void line8(uint16_t* d, const uint8_t* p, const uint16_t* column, int n, const uint16_t* pal, int key) {
+    if (column && key < 0) {
+        for (; n >= 4; n -= 4, d += 4, column += 4) {
+            const unsigned a = p[column[0]], b = p[column[1]], c = p[column[2]], e = p[column[3]];
+            d[0] = pal[a];
+            d[1] = pal[b];
+            d[2] = pal[c];
+            d[3] = pal[e];
+        }
+        while (n-- > 0) {
+            *d++ = pal[p[*column++]];
+        }
+    } else if (column) {
+        for (; n-- > 0; ++d) {
+            const int c = p[*column++];
+            if (c != key) {
+                *d = pal[c];
+            }
+        }
+    } else if (key < 0) {
+        for (; n >= 4; n -= 4, d += 4, p += 4) {
+            const unsigned a = p[0], b = p[1], c = p[2], e = p[3];
+            d[0] = pal[a];
+            d[1] = pal[b];
+            d[2] = pal[c];
+            d[3] = pal[e];
+        }
+        while (n-- > 0) {
+            *d++ = pal[*p++];
+        }
+    } else {
+        for (; n >= 4; n -= 4, d += 4, p += 4) {
+            const int a = p[0], b = p[1], c = p[2], e = p[3];
+            if (a != key) {
+                d[0] = pal[a];
+            }
+            if (b != key) {
+                d[1] = pal[b];
+            }
+            if (c != key) {
+                d[2] = pal[c];
+            }
+            if (e != key) {
+                d[3] = pal[e];
+            }
+        }
+        for (; n-- > 0; ++d) {
+            const int c = *p++;
+            if (c != key) {
+                *d = pal[c];
+            }
+        }
+    }
+}
+
 // The usual case: no scaling, src inside the picture.
 static void image_plain(const rd_target* t, const rd_image* img, const area* a, int sx, int sy, const uint16_t* pal,
                         uint32_t color, int light) {
@@ -471,20 +580,51 @@ static void image_plain(const rd_target* t, const rd_image* img, const area* a, 
             continue;
         }
         const uint8_t* p = (const uint8_t*)img->px + at;
-        if (alpha == 32 && img->key < 0) {
-            for (int i = 0; i < n; ++i) {
-                d[i] = pal[p[i]];
-            }
-        } else if (alpha == 32) {
-            for (int i = 0; i < n; ++i) {
-                if (p[i] != img->key) {
-                    d[i] = pal[p[i]];
-                }
-            }
+        if (alpha == 32) {
+            line8(d, p, NULL, n, pal, img->key);
         } else {
             for (int i = 0; i < n; ++i) {
                 if (p[i] != img->key) {
                     d[i] = mix565(d[i], pal[p[i]], alpha);
+                }
+            }
+        }
+    }
+}
+
+static int clear_lines(int line);
+
+// slow->column is filled for the area when the image is not drawn one to one.
+static void image_area(const rd_target* t, const rd_image* img, const area* a, rd_rect dst, rd_rect src,
+                       const uint16_t* pal, uint32_t color, int light, bool plain, bool gaps) {
+    if (plain) {
+        image_plain(t, img, a, src.x, src.y, pal, color, light);
+        return;
+    }
+    const int      wy    = period(img->h), n = a->x1 - a->x0;
+    const unsigned alpha = alpha32(color >> 24);
+    for (int y = a->y0; y < a->y1; ++y) {
+        const unsigned v = source_of(y - a->y, dst.h, src.h, src.y, img->h, wy);
+        if (v == NOTHING) {
+            continue;
+        }
+        uint16_t*    d  = t->px + (ptrdiff_t)y * t->stride + a->x0;
+        const size_t at = (size_t)v * (size_t)img->w;
+        if (img->bytes == 1 && alpha == 32 && !gaps) {
+            line8(d, (const uint8_t*)img->px + at, slow->column, n, pal, img->key);
+            continue;
+        }
+        for (int i = 0; i < n; ++i, ++d) {
+            const unsigned u = slow->column[i];
+            if (u == NOTHING) {
+                continue;
+            }
+            if (img->bytes == 4) {
+                put32(d, ((const uint32_t*)img->px)[at + u], color, light);
+            } else {
+                const int c = ((const uint8_t*)img->px)[at + u];
+                if (c != img->key) {
+                    *d = alpha == 32 ? pal[c] : mix565(*d, pal[c], alpha);
                 }
             }
         }
@@ -500,46 +640,77 @@ void rd_image_draw(const rd_target* t, const rd_image* img, rd_rect dst, rd_rect
     ++count.images;
     count.image_pixels += (uint32_t)((a.x1 - a.x0) * (a.y1 - a.y0));
     const bool inside = src.x >= 0 && src.y >= 0 && src.x + src.w <= img->w && src.y + src.h <= img->h;
-    if (inside && dst.w == src.w && dst.h == src.h) {
-        image_plain(t, img, &a, src.x, src.y, pal, color, light);
+    const bool plain  = inside && dst.w == src.w && dst.h == src.h;
+    if (!plain && !slow_ready(0)) {
         return;
     }
-    if (!slow_ready(0)) {
-        return;
-    }
-    if (img->smooth && img->bytes == 4 && inside) {
+    if (!plain && img->smooth && img->bytes == 4 && inside) {
+        rd_need(a.y1);
         image_smooth(t, img, dst, src, &a, color, light);
         return;
     }
-    const int wx = period(img->w), wy = period(img->h);
-    for (int x = a.x0; x < a.x1; ++x) {
-        slow->column[x - a.x0] = (uint16_t)source_of(x - a.x, dst.w, src.w, src.x, img->w, wx);
-    }
-    const unsigned alpha = alpha32(color >> 24);
-    for (int y = a.y0; y < a.y1; ++y) {
-        const unsigned v = source_of(y - a.y, dst.h, src.h, src.y, img->h, wy);
-        if (v == NOTHING) {
-            continue;
-        }
-        uint16_t* d = t->px + (ptrdiff_t)y * t->stride + a.x0;
-        for (int i = 0; i < a.x1 - a.x0; ++i, ++d) {
-            const unsigned u = slow->column[i];
-            if (u == NOTHING) {
-                continue;
-            }
-            if (img->bytes == 4) {
-                put32(d, ((const uint32_t*)img->px)[(size_t)v * (size_t)img->w + u], color, light);
-            } else {
-                const int c = ((const uint8_t*)img->px)[(size_t)v * (size_t)img->w + u];
-                if (c != img->key) {
-                    *d = alpha == 32 ? pal[c] : mix565(*d, pal[c], alpha);
-                }
-            }
+    bool gaps = false;
+    if (!plain) {
+        const int wx = period(img->w);
+        for (int x = a.x0; x < a.x1; ++x) {
+            const unsigned u       = source_of(x - a.x, dst.w, src.w, src.x, img->w, wx);
+            slow->column[x - a.x0] = (uint16_t)u;
+            gaps |= u == NOTHING;
         }
     }
+    // Over lines that wait for their black: write the picture and the black
+    // between its pixels in one go. The menus start every frame that way.
+    if (open_lines == clear_lines && a.y0 <= rd_lines && a.y1 > rd_lines && a.x0 == 0 && a.x1 == rd_screen.width &&
+        t->px == rd_screen.px && img->bytes == 1 && alpha32(color >> 24) == 32 && inside) {
+        area painted = a, black = a;
+        painted.y1 = black.y0 = rd_lines;
+        image_area(t, img, &painted, dst, src, pal, color, light, plain, gaps);
+        rd_image all = *img;
+        uint16_t with_black[256];
+        memcpy(with_black, pal, sizeof with_black);
+        if (img->key >= 0) {
+            with_black[img->key] = clear_color;
+        }
+        all.key = -1;
+        image_area(t, &all, &black, dst, src, with_black, color, light, plain, gaps);
+        rd_lines = a.y1;
+        if (rd_lines >= rd_screen.height) {
+            open_lines = NULL;
+            rd_lines   = RD_ALL;
+        }
+        return;
+    }
+    rd_need(a.y1);
+    image_area(t, img, &a, dst, src, pal, color, light, plain, gaps);
 }
 
 // ---------------------------------------------------------------- shapes
+
+static void fill_line(uint16_t* d, uint16_t* e, uint16_t c) {
+    if (d < e && ((uintptr_t)d & 2)) {
+        *d++ = c;
+    }
+    const uint32_t two = (uint32_t)c << 16 | c;
+    for (; e - d >= 8; d += 8) {
+        uint32_t* w = __builtin_assume_aligned(d, 4);
+        for (int i = 0; i < 4; ++i) {
+            memcpy(w + i, &two, 4);
+        }
+    }
+    while (d < e) {
+        *d++ = c;
+    }
+}
+
+// Some more lines than asked for: the next sprite is often a little lower.
+static int clear_lines(int line) {
+    line = min_i(line + 16, rd_screen.height);
+    for (int y = rd_lines; y < line; ++y) {
+        uint16_t* d = rd_screen.px + (ptrdiff_t)y * rd_screen.stride;
+        fill_line(d, d + rd_screen.width, clear_color);
+    }
+    return line;
+}
 
 void rd_fill(const rd_target* t, int x0, int y0, int x1, int y1, uint32_t color) {
     x0 = max_i(x0 + t->ox, t->cx0);
@@ -551,16 +722,20 @@ void rd_fill(const rd_target* t, int x0, int y0, int x1, int y1, uint32_t color)
     }
     const uint16_t c = rd_rgb565(color >> 16 & 255, color >> 8 & 255, color & 255);
     const unsigned a = alpha32(color >> 24);
+    if (rd_can_open && color >> 24 == 255 && t->px == rd_screen.px && x0 == 0 && y0 == 0 && x1 == rd_screen.width &&
+        y1 == rd_screen.height) {
+        rd_need(RD_ALL);
+        clear_color = c;
+        rd_open(clear_lines);
+        return;
+    }
+    rd_need(y1);
     for (int y = y0; y < y1; ++y) {
         uint16_t *d = t->px + (ptrdiff_t)y * t->stride + x0, *const e = d + (x1 - x0);
         if (color >> 24 == 255) {
-            while (d < e) {
-                *d++ = c;
-            }
+            fill_line(d, e, c);
         } else if (color == 0x40000000) {
-            for (; d < e; ++d) {
-                *d = rd_shadow565(*d);
-            }
+            shadow_run(d, (unsigned)(e - d));
         } else {
             for (; d < e; ++d) {
                 *d = mix565(*d, c, a);

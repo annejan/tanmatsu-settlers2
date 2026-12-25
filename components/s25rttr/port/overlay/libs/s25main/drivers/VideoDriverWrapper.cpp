@@ -166,6 +166,7 @@ void VideoDriverWrapper::swapBuffers()
         return;
     }
     frameLimiter_->sleepTillNextFrame(FrameCounter::clock::now());
+    rd_finish(); // the last lines of the terrain
     videodriver->swapBuffers();
     renewViewport();
     FrameCounter::clock::time_point now = FrameCounter::clock::now();

@@ -104,6 +104,7 @@ struct ColorAnim
 struct TerrainRenderer::Impl
 {
     explicit Impl(const MapExtent& size) : roads(size.x * size.y), cache(size.x * TR_W, size.y * TR_H) {}
+    ~Impl() { rd_need(RD_ALL); } // a copy may still read the cache
 
     std::vector<uint8_t> roads; // see Ctx
     std::vector<uint8_t> water; // for each terrain: is it water?
@@ -488,6 +489,8 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
 
     m.animate();
 
+    // The last copy must be done before the cache changes. Open lines from a clearScreen() are painted here too.
+    rd_need(RD_ALL);
     const rd_target& screen = rd_screen;
     const Clip clip{screen.cx0, screen.cy0, screen.cx1, screen.cy1};
     const int width = clip.x1 - clip.x0, height = clip.y1 - clip.y0;
@@ -502,9 +505,27 @@ void TerrainRenderer::draw(const Position& firstPt, const Position& lastPt, cons
         terr::draw(ctx, screen.px, screen.stride, clip, -screen.ox, -screen.oy);
         return;
     }
+    ++terr::stats.frames;
+    uint32_t from = nowUs();
     TileCache::Runs runs;
     const unsigned numRuns = m.cache.plan(clip, -screen.ox, -screen.oy, runs);
     for(unsigned i = 0; i < numRuns; ++i)
+    {
         m.cache.refresh(ctx, runs[i]);
+        terr::stats.blocks += runs[i].n;
+    }
+    terr::stats.refreshUs += nowUs() - from;
+
+    // The objects of the map are drawn from the top down, so they can follow the copy. rd2d waits where they catch up
+    const bool whole = width == screen.width && height == screen.height;
+    if(whole && dmaStart(m.cache.job(screen.px, screen.stride, clip), m.cache.dirtyRows()))
+    {
+        rd_open(dmaWait);
+        if(!rd_can_open || copyMode != CopyMode::Overlap)
+            rd_need(RD_ALL);
+        return;
+    }
+    from = nowUs();
     m.cache.copy(screen.px, screen.stride, clip, clip.y0, clip.y1);
+    terr::stats.cpuUs += nowUs() - from;
 }

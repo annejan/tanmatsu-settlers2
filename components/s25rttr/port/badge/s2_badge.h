@@ -44,6 +44,9 @@ void s2_video_take_stats(S2FrameStats* out);
 void s2_video_toggle_fps();
 // Game task: the last finished picture as a BMP file.
 bool s2_video_save(const char* path);
+// Another task than the game's: the game stops for good at the end of its
+// picture. Waits for that, for a second at most.
+void s2_video_park_game();
 // Waits, for half a second at most, until the last picture is on the panel.
 void s2_video_stop();
 // Game task, after s2_video_stop() and the last picture: makes room for the

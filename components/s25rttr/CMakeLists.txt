@@ -5,7 +5,7 @@
 # ESP-IDF component. s25client/ is the unchanged upstream (a git submodule);
 # overlay.py makes the tree that is compiled from it, from patches/ and from
 # port/overlay/. sources.cmake has what this build shares with host/.
-set(requires esp_timer esp_app_format esp_pm pthread fatfs lwip badge-bsp lua bzip2
+set(requires esp_timer esp_app_format esp_driver_dma esp_mm esp_pm esp_psram pthread fatfs lwip badge-bsp lua bzip2
     tpk_display tpk_audio tpk_sdlog tpk_crashlog tpk_badge_hid tpk_profiler)
 
 # ESP-IDF reads this file twice; the first pass must make nothing.
@@ -47,6 +47,10 @@ set_property(SOURCE ${s2_hot} APPEND PROPERTY COMPILE_OPTIONS -O2 -mno-save-rest
 set_property(SOURCE ${S2_BOOST_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w -Os -msave-restore)
 set_property(SOURCE ${S2_BOOST_NOWIDE_SRCS} ${S2_PORT_SRCS} ${badge_srcs} APPEND PROPERTY COMPILE_OPTIONS
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
+# Runs once a picture at most
+set(s2_cool ${S2_PORT_SRCS} ${badge_srcs})
+list(FILTER s2_cool INCLUDE REGEX "port/(platform|badge)/[^/]*\\.cpp$")
+set_property(SOURCE ${s2_cool} APPEND PROPERTY COMPILE_OPTIONS -Os -msave-restore)
 set_property(SOURCE stb/stb_vorbis.c APPEND PROPERTY COMPILE_OPTIONS -w -O2)
 # The two extra flags save about 8 % of the instructions of the terrain
 set_property(SOURCE ${S2_HERE}/port/terrain/terr_core.cpp APPEND PROPERTY COMPILE_OPTIONS

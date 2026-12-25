@@ -8,6 +8,7 @@
 #undef S2_GAME_DIR
 #define S2_GAME_DIR "card"
 #include "../s2_autotest.cpp"
+terr::CopyMode terr::copyMode; // from terr_dma.cpp
 
 #include "../s2_keys.h"
 #include "driver/VideoDriverLoaderInterface.h"

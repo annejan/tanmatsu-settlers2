@@ -59,7 +59,7 @@ def main():
     for tree in TREES:
         top = os.path.join(ENGINE, tree)
         if not os.listdir(top) if os.path.isdir(top) else True:
-            sys.exit(f"{top} is missing. Run: make submodules")
+            sys.exit(f"{top} is missing. Run: git submodule update --init (see the README)")
         for folder, _, names in os.walk(top):
             for name in names:
                 if re.search(r"\.(c|cpp|h|hpp|inl|tpp)$", name):

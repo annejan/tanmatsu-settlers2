@@ -1,0 +1,36 @@
+limit 420
+# Through the Desert, 240x192 with six computer players: the terrain copied in three ways, then a save.
+wait 5s
+click 400 100
+wait 3s
+click 220 152
+wait 2s
+click 220 230
+wait 4s
+click 300 285
+wait 2s
+click 690 455
+wait 15s
+click 690 455
+wait 45s
+log terrain cpu
+wait 31s
+log terrain wait
+wait 31s
+log terrain overlap
+wait 31s
+shot cmp1
+key F2
+wait 3s
+click 250 390
+wait 1s
+text big2
+wait 1s
+log before the save
+click 608 390
+wait 15s
+shot cmp2
+key Escape
+wait 11s
+log end
+quit

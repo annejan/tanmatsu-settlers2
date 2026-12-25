@@ -10,6 +10,7 @@
 
 #include "audio/AudioTanmatsu.h"
 #include "s2_engine.h"
+#include "terr_dma.h"
 #include "unpack.h"
 extern "C" {
 #include "badge_hid_host.h" // has no C++ guard
@@ -136,8 +137,8 @@ void prepareFiles()
               "(the GOG release works) to the folder\n" S2_FOLDER "/S2\non the SD card.");
     if(!exists(S2_GAME_DIR "/RTTR/gamedata"))
         fatal("The files of Return to the Roots are missing:\n" S2_FOLDER "/RTTR\n\n"
-              "They come with this app, not with the game. "
-              "Install the app again from the app repository.");
+              "Make rttr.tgz with tools/make-data.py, as the README of this app says, "
+              "and copy it to the folder\n" S2_FOLDER);
     s2_screen_end();
 }
 
@@ -208,6 +209,13 @@ void heartbeatTask(void*)
                  (unsigned)(f.longestGameUs / 1000), f.drawUs / 1e3f, f.waitUs / 1e3f, f.presentUs / 1e3f,
                  a.mixUs / 1e3f / seconds, a.musicUs / 1e3f / seconds, a.mostVoices);
         lastShown = shown.presented;
+        const terr::Stats t = terr::takeStats();
+        if(const uint32_t n = t.frames)
+            ESP_LOGI(TAG,
+                     "alive: terrain, ms a picture: copy by DMA %.1f, waited for it %.1f, copy by CPU %.1f, blocks %.1f; "
+                     "%u of %u copies by DMA, %.1f blocks a picture",
+                     t.dmaUs / 1e3f / n, t.waitUs / 1e3f / n, t.cpuUs / 1e3f / n, t.refreshUs / 1e3f / n,
+                     (unsigned)t.dmaCopies, (unsigned)n, static_cast<float>(t.blocks) / n);
         size_t block = 0;
         if(walk)
         {
@@ -350,6 +358,9 @@ extern "C" void s2_tanmatsu_quit(void)
 #ifndef S2_RELEASE
     tpk_profiler_stop(S2_GAME_DIR "/settlers2-profile.bin");
 #endif
+    // A game that goes on drawing during the restart keeps the PPA and the DMA busy.
+    if(gameTask != nullptr && gameTask != xTaskGetCurrentTaskHandle())
+        s2_video_park_game();
     stopAll();
     if(badge_hid_deinit() == ESP_OK)
         bsp_power_set_usb_host_boost_enabled(false);

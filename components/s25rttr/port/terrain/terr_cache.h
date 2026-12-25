@@ -7,10 +7,12 @@
 //
 // A frame: plan(), then refresh() of each run, then copy(). Runs do not touch
 // each other's blocks, so two cores may take them from one list, each with its
-// own Ctx. copy() can be called for parts of the view.
+// own Ctx. copy() can be called for parts of the view. In its place a DMA can
+// run job(), see terr_dma.h.
 #pragma once
 
 #include "terr_core.h"
+#include "terr_dma.h"
 #include <array>
 #include <vector>
 
@@ -30,6 +32,8 @@ public:
     using Runs = std::array<Run, GX * GY / 2 + GY>;
 
     TileCache(int mapW, int mapH); // in pixels
+    TileCache(const TileCache&) = delete; // px_ points into store_
+    TileCache& operator=(const TileCache&) = delete;
 
     // These pixels of the map changed. Any part may be past the map's end.
     void mark(int x0, int y0, int x1, int y1);
@@ -42,6 +46,9 @@ public:
     void refresh(Ctx& c, const Run& run);
     // Lines [y0, y1) of the view, inside its clip
     void copy(uint16_t* dst, int stride, const Clip& view, int y0, int y1) const;
+    // The whole view, for dmaStart(). refresh() may not run before the copy is done.
+    CopyJob job(uint16_t* dst, int stride, const Clip& view) const;
+    uint32_t& dirtyRows() { return dirtyRows_; }
 
 private:
     struct Tile
@@ -56,7 +63,11 @@ private:
     int mapW_, mapH_;
     int ox_ = 0, oy_ = 0;     // the last view, without a jump at the map's seam
     int winX_ = 0, winY_ = 0; // first block of the GX x GY that can be valid
-    std::vector<uint16_t> px_;
+    // The picture, from a multiple of 128 bytes on: a line of a block is then one line of the L2 cache
+    static constexpr size_t ALIGN = 128;
+    std::vector<uint16_t> store_;
+    uint16_t* px_;
+    uint32_t dirtyRows_ = 0; // bit n: row n of the blocks was in a run since the last copy by DMA
     std::array<Tile, GX * GY> tiles_{};
 
     // Moving blocks are drawn again spread over the frames of an animation step

@@ -9,6 +9,7 @@
 #include "s2_badge.h"
 #include "s2_keys.h"
 #include "s2_picture.h"
+#include "rd2d.h"
 
 #include "audio/AudioTanmatsu.h"
 #include "driver/VideoDriver.h"
@@ -51,6 +52,7 @@ int64_t gameFrom = 0, drawFrom = 0;
 int64_t offeredAt[2];
 // Sums since the last heartbeat, which reads them on another task.
 std::atomic<uint32_t> made{0}, gameUs{0}, longestGameUs{0}, drawUs{0}, waitUs{0}, presentUs{0}, presentCount{0};
+std::atomic<bool> parkWanted{false}, parked{false}; // s2_video_park_game()
 
 // The panel must have let go of the picture before anything is drawn. Not
 // at the swap: until the drawing begins, the game does its steps.
@@ -245,8 +247,15 @@ extern "C" void __wrap__ZN18VideoDriverWrapper11clearScreenEv(void* self)
 extern "C" void __real__ZN18VideoDriverWrapper11swapBuffersEv(void* self);
 extern "C" void __wrap__ZN18VideoDriverWrapper11swapBuffersEv(void* self)
 {
+    rd_finish(); // here, so that the wait for it counts as drawing
     if(cleared)
         drawUs += static_cast<uint32_t>(esp_timer_get_time() - drawFrom);
+    if(parkWanted)
+    {
+        parked = true;
+        for(;;)
+            vTaskDelay(portMAX_DELAY);
+    }
     __real__ZN18VideoDriverWrapper11swapBuffersEv(self);
 }
 
@@ -270,6 +279,15 @@ const char* s2_video_error()
     return esp_timer_get_time() - errorAt < 10000000 ? errorText : "";
 }
 
+void s2_video_park_game()
+{
+    parkWanted = true;
+    for(int i = 0; i < 100 && !parked; ++i)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    if(!parked)
+        ESP_LOGW(TAG, "The game did not stop drawing in a second");
+}
+
 void s2_video_stop()
 {
     if(panelReady && !tpk_display_present_wait_ms(500))
@@ -278,6 +296,8 @@ void s2_video_stop()
 
 void s2_video_free()
 {
+    // Waits for the copy of the terrain, which an exception can leave behind
+    rd_set_picture(nullptr, 0, 0, 0);
     // A picture that the panel still reads stays.
     for(uint16_t*& p : pictures)
     {

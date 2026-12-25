@@ -24,6 +24,7 @@
 
 #include "s2_badge.h"
 #include "s2_script.h"
+#include "terr_dma.h"
 
 #include "bsp/device.h"
 #include "esp_log.h"
@@ -101,8 +102,16 @@ void save(const char* name)
     tpk_sdlog_sync();
 }
 
+// "log terrain cpu", "log terrain wait" and "log terrain overlap" also choose how the terrain is copied, to compare them.
 void note(const char* words)
 {
+    using terr::CopyMode;
+    if(!strcmp(words, " terrain cpu"))
+        terr::copyMode = CopyMode::Cpu;
+    else if(!strcmp(words, " terrain wait"))
+        terr::copyMode = CopyMode::Wait;
+    else if(!strcmp(words, " terrain overlap"))
+        terr::copyMode = CopyMode::Overlap;
     ESP_LOGI(TAG, "AUTOTEST log%.150s at %.1f s", words, seconds());
 }
 } // namespace

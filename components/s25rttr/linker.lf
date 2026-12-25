@@ -3,7 +3,8 @@
 #
 # The engine's static data without start values goes to PSRAM: one object of
 # it, the Loader, is larger than the internal RAM. The badge part stays in
-# internal RAM: its state is shared between tasks and small.
+# internal RAM: its state is shared between tasks and small. So does the DMA
+# that copies the terrain: its interrupt uses that state.
 
 [scheme:s2_extram_bss]
 entries:
@@ -20,4 +21,5 @@ entries:
         s2_input (default)
         s2_tanmatsu (default)
         s2_video (default)
+        terr_dma (default)
         usb_mouse (default)

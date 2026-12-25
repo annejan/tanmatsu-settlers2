@@ -26,6 +26,12 @@ macro(s2_engine tree)
     file(GLOB S2_PORT_SRCS CONFIGURE_DEPENDS ${S2_HERE}/port/platform/*.c ${S2_HERE}/port/platform/*.cpp
          ${S2_HERE}/port/render/*.c
          ${S2_HERE}/port/render/*.cpp ${S2_HERE}/port/terrain/*.cpp)
+    # The copy of the terrain: a DMA on the badge, a stand-in for tests on the PC.
+    if(ESP_PLATFORM)
+        list(APPEND S2_PORT_SRCS ${S2_HERE}/port/terrain/badge/terr_dma.cpp)
+    else()
+        list(APPEND S2_PORT_SRCS ${S2_HERE}/port/terrain/pc/terr_dma.cpp)
+    endif()
 
     set(S2_BOOST ${S2_HERE}/../boost/boost_1_86_0)
     file(GLOB S2_BOOST_FS_SRCS ${S2_BOOST}/libs/filesystem/src/*.cpp)

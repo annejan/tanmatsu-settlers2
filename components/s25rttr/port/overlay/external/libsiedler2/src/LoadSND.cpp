@@ -1,4 +1,7 @@
-// Draft: in place of external/libsiedler2/src/LoadSND.cpp.
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// In place of external/libsiedler2/src/LoadSND.cpp.
 // An Ogg file is not read: the item holds the path of the file, and the audio
 // driver streams it from the card (AudioTanmatsu::loadMusic).
 #include "Archiv.h"

@@ -24,7 +24,11 @@ int nearest(int v, int to, int n)
 }
 } // namespace
 
-TileCache::TileCache(int mapW, int mapH) : mapW_(mapW), mapH_(mapH), px_(size_t(W) * H) {}
+TileCache::TileCache(int mapW, int mapH) : mapW_(mapW), mapH_(mapH), store_(size_t(W) * H + ALIGN / 2)
+{
+    const auto at = reinterpret_cast<uintptr_t>(store_.data());
+    px_ = store_.data() + ((at + ALIGN - 1) / ALIGN * ALIGN - at) / 2;
+}
 
 void TileCache::mark(int x0, int y0, int x1, int y1)
 {
@@ -113,6 +117,7 @@ unsigned TileCache::plan(const Clip& view, int ox, int oy, Runs& runs)
             while(x + 1 < nx && need[y * nx + x + 1] && ((bx0 + x + 1) & (GX - 1)))
                 ++x;
             runs[n++] = {bx0 + from, by0 + y, x + 1 - from};
+            dirtyRows_ |= 1u << ((by0 + y) & (GY - 1));
         }
     return n;
 }
@@ -121,22 +126,32 @@ void TileCache::refresh(Ctx& c, const Run& r)
 {
     const int cx = (r.bx & (GX - 1)) * BW, cy = (r.by & (GY - 1)) * BH;
     c.animCols = 0;
-    draw(c, px_.data(), W, {cx, cy, cx + r.n * BW, cy + BH}, r.bx * BW - cx, r.by * BH - cy);
+    draw(c, px_, W, {cx, cy, cx + r.n * BW, cy + BH}, r.bx * BW - cx, r.by * BH - cy);
     for(int i = 0; i < r.n; ++i)
         tile(r.bx + i, r.by) = {r.bx + i, r.by, anim_, true, (c.animCols >> i & 1) != 0};
 }
 
 void TileCache::copy(uint16_t* dst, int stride, const Clip& view, int y0, int y1) const
 {
-    y0 = std::max(y0, int(view.y0));
-    y1 = std::min(y1, int(view.y1));
-    const int sx = (ox_ + view.x0) & (W - 1), n = view.x1 - view.x0, n0 = std::min(n, W - sx);
+    copyLines(job(dst, stride, view), std::max(y0, int(view.y0)) - view.y0, std::min(y1, int(view.y1)) - view.y0);
+}
+
+CopyJob TileCache::job(uint16_t* dst, int stride, const Clip& view) const
+{
+    return {dst + view.y0 * stride + view.x0, stride, view.x1 - view.x0, view.y1 - view.y0, px_,
+            (ox_ + view.x0) & (W - 1), (oy_ + view.y0) & (H - 1)};
+}
+
+void copyLines(const CopyJob& j, int y0, int y1)
+{
+    constexpr int W = TileCache::W, H = TileCache::H;
+    const int n0 = std::min(j.width, W - j.sx);
     for(int y = y0; y < y1; ++y)
     {
-        const uint16_t* s = &px_[size_t((oy_ + y) & (H - 1)) * W];
-        uint16_t* d = dst + y * stride + view.x0;
-        std::memcpy(d, s + sx, size_t(n0) * 2);
-        std::memcpy(d + n0, s, size_t(n - n0) * 2);
+        const uint16_t* s = j.src + size_t((j.sy + y) & (H - 1)) * W;
+        uint16_t* d = j.dst + y * j.stride;
+        std::memcpy(d, s + j.sx, size_t(n0) * 2);
+        std::memcpy(d + n0, s, size_t(j.width - n0) * 2);
     }
 }
 } // namespace terr

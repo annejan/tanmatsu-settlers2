@@ -34,6 +34,27 @@ extern rd_target rd_screen;
 // the origin to 0.
 void rd_set_picture(uint16_t* px, int stride, int width, int height);
 
+// Lines that are not painted yet. The copy of the terrain runs beside the
+// drawing (port/terrain/terr_dma.h), and the black of an empty picture is
+// written only where nothing opaque comes over it. Until then the lines from
+// rd_lines on are "open": nobody may read or write them. Every function here
+// calls rd_need() first; so must all other code that touches the pixels.
+#define RD_ALL 0x7FFFFFFF
+extern int rd_lines;
+void       rd_need_slow(int line);
+// Returns when the lines [0, line) are painted.
+static inline void rd_need(int line) {
+    if (line > rd_lines) {
+        rd_need_slow(line);
+    }
+}
+// Opens all lines. paint(line) makes at least the lines [0, line) ready and returns how many are.
+void rd_open(int (*paint)(int line));
+// Call it before the picture goes to the panel: paints what is still open.
+// Until the first call nothing stays open, because nobody would close it.
+void rd_finish(void);
+extern bool rd_can_open;
+
 // A sprite: the lines of the visible part, each a list of runs
 //   { skip, type << 6 | n, data... }     n = 1..63
 // and { 0, 0 } at the end of a line; { skip, 0 } with skip > 0 only skips.

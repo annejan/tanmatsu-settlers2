@@ -57,7 +57,7 @@ EDITS = [
     ("libs/s25main/WindowManager.cpp",
      "    glReadPixels(0, 0, windowSize.width, windowSize.height, GL_BGRA, GL_UNSIGNED_BYTE, buffer.getPixelPtr());\n"
      "    flipVertical(buffer);\n",
-     "    if(!rd_screen.px)\n        return;\n"
+     "    if(!rd_screen.px)\n        return;\n    rd_need(rd_screen.height);\n"
      "    for(int y = 0; y < windowSize.height; ++y)\n    {\n"
      "        for(int x = 0; x < windowSize.width; ++x)\n        {\n"
      "            const unsigned c = rd_screen.px[y * rd_screen.stride + x];\n"
