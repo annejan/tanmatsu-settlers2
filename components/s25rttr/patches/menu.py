@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Menu entries that lead to screens which this build leaves out."""
+EDITS = [
+    ('libs/s25main/desktops/dskMainMenu.cpp',
+     '    addTextButton(ID_btMultiplayer, DrawPoint(115, 210), Extent(220, 22), TextureColor::Green2, _("Multiplayer"),\n                  NormalFont);\n',
+     ''),
+    ('libs/s25main/desktops/dskMainMenu.cpp',
+     '            WINDOWMANAGER.switchTo(std::make_unique<dskMultiPlayer>());\n',
+     ''),
+    ('libs/s25main/desktops/dskMainMenu.cpp',
+     '        WINDOWMANAGER.switchTo(std::make_unique<dskTest>());\n        return true;\n',
+     '        return false;\n'),
+    ('libs/s25main/desktops/dskSinglePlayer.cpp',
+     '    addTextButton(4, DrawPoint(115, 320), Extent(220, 22), TextureColor::Green2, _("Play Replay"), NormalFont);\n',
+     ''),
+    ('libs/s25main/desktops/dskSinglePlayer.cpp',
+     '            WINDOWMANAGER.toggleWindow(std::make_unique<iwPlayReplay>());\n',
+     ''),
+    ('libs/s25main/desktops/dskSelectMap.cpp',
+     '    addTextButton(6, DrawPoint(380, 530), Extent(150, 22), TextureColor::Green2, _("Random Map"), NormalFont);\n',
+     ''),
+    ('libs/s25main/desktops/dskSelectMap.cpp',
+     '    addTextButton(7, DrawPoint(540, 530), Extent(40, 22), TextureColor::Green2, _("..."), NormalFont);\n',
+     ''),
+    ('libs/s25main/desktops/dskGameInterface.cpp',
+     '            WINDOWMANAGER.toggleWindow(std::make_unique<iwMapDebug>(gwv, game_->world_.isSinglePlayer() || replayMode));\n',
+     ''),
+    ('libs/s25main/ingameWindows/iwMainMenu.cpp',
+     '                WINDOWMANAGER.show(std::make_unique<iwAIDebug>(gwv, ais));\n',
+     ''),
+]

@@ -7,3 +7,9 @@
 [submodule "components/s25rttr/stb"]
 	path = components/s25rttr/stb
 	url = https://github.com/nothings/stb.git
+[submodule "components/lua/lua"]
+	path = components/lua/lua
+	url = https://github.com/lua/lua
+[submodule "components/bzip2/bzip2"]
+	path = components/bzip2/bzip2
+	url = https://sourceware.org/git/bzip2.git

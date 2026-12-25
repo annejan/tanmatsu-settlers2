@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The engine's static data without start values goes to PSRAM: one object of
+# it, the Loader, is larger than the internal RAM. Files that need internal
+# RAM say so in their own code (EXT_RAM_BSS_ATTR's opposite: DRAM_ATTR).
+
+[scheme:s2_extram_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:s25rttr]
+archive: libs25rttr.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (s2_extram_bss)

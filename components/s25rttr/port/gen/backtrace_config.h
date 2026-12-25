@@ -1,0 +1,3 @@
+#pragma once
+#define RTTR_BACKTRACE_HAS_DBGHELP 0
+#define RTTR_BACKTRACE_HAS_FUNCTION 0
