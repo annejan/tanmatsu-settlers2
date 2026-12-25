@@ -20,6 +20,7 @@ namespace {
 int failures = 0;
 #define CHECK(x) ((x) ? void() : (void)(++failures, fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x)))
 
+int soundVolume = 100;
 std::atomic<int> quits{0}, tasks{0}, shotsTaken{0};
 std::atomic<uint64_t> timerUs{0};
 bool renamedFirst = false;
@@ -100,6 +101,10 @@ int esp_timer_stop(esp_timer_handle_t)
     return ESP_OK;
 }
 void tpk_sdlog_sync(void) {}
+void tpk_audio_set_volume(int percent)
+{
+    soundVolume = percent;
+}
 void s2_tanmatsu_quit(void)
 {
     ++quits;
@@ -126,7 +131,7 @@ int main()
     CHECK(tasks == 0 && timerUs == 300000000ULL && !there("card/shots"));
     CHECK(s2_autotest_step(keys));
     s2_autotest_person();
-    CHECK(timerUs == 0);
+    CHECK(timerUs == 0 && soundVolume == 100);
     s2_autotest_alive(); // must not bring it back
     s2_autotest_person();
     CHECK(timerUs == 0);
@@ -149,6 +154,13 @@ int main()
     CHECK(quits == 0);
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     CHECK(quits == 1);
+
+    CHECK(soundVolume == 0);
+    soundVolume = 100;
+    run("limit 20\nsound\nkey a\n");
+    CHECK(soundVolume == 100 && script->size() == 1);
+    run("limit 20\nsound");
+    CHECK(soundVolume == 100 && script->size() == 0);
 
     // Without a limit, with a bad one, and with a bad command there is one
     run("key a\nnonsense\n");

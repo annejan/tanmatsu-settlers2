@@ -22,7 +22,11 @@
 - Copy to the card as archives, one `fs_upload` each (the tool takes one file a call, the game has 291):
   `/sd/settlers2/s2data.tgz`, 12,183,001 bytes, sha256 d8e2aaae...e137d0, holds `S2/DATA` and `S2/GFX` (37 MB
   unpacked, checked identical on the PC). The app must unpack `*.tgz` in its folder at the start, before the
-  "game data not found" check: ustar, gzip. NOT WRITTEN YET. RttR's own files go the same way later.
+  "game data not found" check: ustar, gzip (port/platform/unpack.c).
+- Also on the card since 2026-12-25: `rttr.tgz` 1,949,549 bytes (sha256 024dd056...) and `music.tgz` 14,289,711 bytes
+  (sha256 c1ad547f...). Sizes checked on the card; the unpacker checks the CRC. Made with
+  `tools/make-data.py -o <folder> ~/Projects/ref-settlers2/host/share/s25rttr/RTTR` (that folder has the languages, the
+  submodule has not). Copies of all three: `~/Projects/ref-settlers2/card`.
 
 ## Fit check (PC, 2026-12-25)
 - Code: all engine files with the badge compiler at -Os, trial link with --gc-sections: text, rodata and unwind
@@ -36,10 +40,17 @@
 
 ## Badge protocol
 - `badge_claim` with `sd_folders: ["/sd/settlers2"]`, `appfs_install`, `badge_release`.
+- AppFS is full (2026-12-25, 0 pages free). The debug build needs 47 pages of 64K. Kingdoms, Dark Forces and Prince of
+  Persia have a copy in /sd/apps and together hold about 60. Only the human says which app goes.
+- Test without a person: upload `tools/badge-tests/first.txt` as `/sd/settlers2/autotest.txt` before every start. The
+  test is silent unless its second line is `sound`. Without the file a debug build leaves after 300 s with no key press.
+- PC tests: `components/s25rttr/port/badge/test/run.sh OUTPUT [MUSIC.ogg]`; scripts of the integrator and the reviewers in
+  `~/Projects/ref-settlers2/scout-work/pc-tests`.
 
 ## Builds
 | # | Commit | What changed | Result |
 |---|---|---|---|
+| - | 278220c + silent tests | first build that links; review findings fixed | not on the badge yet: no room in AppFS |
 
 ## Lessons for the skill
 - `git submodule add --reference` or a clone with alternates into a scratch folder breaks the port when the
@@ -79,3 +90,9 @@ Open, to measure on the badge first: a whole frame, free internal RAM, load time
 /tmp is a 30 GB tmpfs that all sessions share; writes failed at about 80 % on 2026-12-23. Delete build trees there as soon as an
 agent is done, and give the next agents one build tree each. The scouts' reports name paths in /tmp that are gone: the
 sources are in `~/Projects/ref-settlers2/scout-work`, the unpacked game in `~/Projects/ref-settlers2/host/share/s25rttr/S2`.
+
+## Limits known before the first badge run
+
+- Largest map: 224x224 with 6 computer players needs 22.8 MB, and 4.3 MB more while saving, before pictures and sound. It
+  does not fit in 28 MB; the save then fails with a message. No limit is set yet: measure on the badge first.
+- `patches/options.py` hides the options that do nothing here. The map tabs RTTR, Other and Sea are empty.

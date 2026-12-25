@@ -1,0 +1,44 @@
+limit 600
+# The first run: menu, a 64x64 map with one computer player, windows, quit.
+wait 5s
+shot 01start
+click 400 100
+wait 3s
+shot 02menu
+click 220 152
+wait 2s
+shot 03single
+click 220 230
+wait 4s
+shot 04maps
+click 54 57
+wait 2s
+click 300 196
+wait 2s
+shot 05choice
+click 690 455
+wait 8s
+shot 06lobby
+log start of the game
+click 690 455
+wait 60s
+shot 07intro
+key Space
+wait 2s
+shot 08game
+log a minute of play
+wait 60s
+shot 09play
+click 400 160
+wait 2s
+shot 10window
+key Escape
+wait 1s
+key F2
+wait 3s
+shot 11save
+key Escape
+wait 30s
+shot 12end
+log end
+quit

@@ -4,6 +4,8 @@
 // Debug builds play a script from the card, for tests without a person at
 // the badge. /sd/settlers2/autotest.txt:
 //   limit 300       seconds from the start of the engine, in the first line
+//   sound           in the second line: with sound. Without it the test is
+//                   silent, for nobody asked for it at that hour.
 //   wait 5s         without a unit it is a number of pictures
 //   shot menu       /sd/settlers2/shots/menu.bmp; without a name shot01.bmp
 //   ...             the other commands are in s2_script.h
@@ -28,6 +30,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "tpk_audio.h"
 #include "tpk_sdlog.h"
 #include <algorithm>
 #include <atomic>
@@ -163,6 +166,10 @@ extern "C" void s2_autotest_load(void)
         limit = std::clamp<unsigned long>(strtoul(text.c_str() + 6, nullptr, 10), shortestLimit, longestLimit);
         text.erase(0, std::min(eol + 1, text.size()));
     }
+    if(text.compare(0, 5, "sound") == 0)
+        text.erase(0, std::min(text.find('\n'), text.size() - 1) + 1);
+    else
+        tpk_audio_set_volume(0); // the driver starts later and takes this volume
     scriptLimit = limit;
     remove(done); // FAT does not rename over a file
     if(rename(source, done) != 0 && remove(source) != 0)
