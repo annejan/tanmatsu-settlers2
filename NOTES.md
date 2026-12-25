@@ -45,3 +45,31 @@
 - `git submodule add --reference` or a clone with alternates into a scratch folder breaks the port when the
   scratch folder is cleaned: tanmatsu-homm2's fheroes2 submodule says "unable to normalize alternate object path".
   Source: seen in that checkout, 2026-12-25. Badge: no. Belongs: scaffold.md, "First build, in order", step 3.
+
+## Decisions after the scouts (2026-12-25)
+
+Reports: `docs/scout/*.md`; `check.md` corrects the others and wins where they differ. Their sources and logs:
+`~/Projects/ref-settlers2/scout-work`. None of it ran on the badge: every badge time in there is a model.
+
+- **Changing upstream:** the submodule stays unmodified. At configure time `libs/s25main` and `external/libsiedler2` are
+  copied to the build folder, our files are laid over the copy, and find-and-replace edits must match exactly once.
+  An include path in front does not work for `ogl/glSmartBitmap.h` and `ArchivItem_BitmapBase.h`: two class layouts
+  in one program, with no error (check.md 2.1).
+- **Drawing:** no OpenGL. Run-length 8-bit sprites (typed runs: colour, player shade, shadow; shadows first) into one
+  800x480 RGB565 picture, all through one `rd_target`. Own small `glad/glad.h` for GameWorldView.cpp only.
+- **Terrain:** own TerrainRenderer with a cached 1024x512 picture. It reads clip, origin and target from `rd_target`.
+- **Zoom:** 1 only. The zoom keys and the wheel zoom go.
+- **Screen:** 800x480, one edit of MinWindowSize; window fixes from `docs/scout/ui-fixes.py`.
+- **Client and server:** in-process pipe (`pipe_socket.cpp`), no lwIP, no LAN. Both turn up to 6 times a picture with a time
+  limit, or the game slows down with the frame rate.
+- **Left out:** lobby, LAN, direct IP, map generator, replays, debug windows, test desktops, crash upload, updater.
+- **C++:** exceptions and RTTI on, `-Os -msave-restore`, -O2 for hot files, uint32_t as `unsigned int` in every C++ file
+  that shares functions with the engine. No throw in a frame: one throw may cost tens of ms.
+- **Libraries:** Boost 1.86.0 as a vendored subset, Lua 5.3.6 (LUA_32BITS) and bzip2 as submodules.
+- **Memory:** Latin fonts.lst made on the PC, shared palettes, no load screens at start, music by path, sounds at 11 kHz, fog
+  only for real players, own CompressedData and Savegame. Saving does not fit without the last two.
+- **Sound:** stb_vorbis from the card on core 1, attached with --wrap; RttR's 14 OGG files.
+- **Order:** host build and badge link of one and the same set first; the replacements were never linked together.
+
+Open, to measure on the badge first: a whole frame, free internal RAM, load time from the card, longest AI step (model: 0.2 to
+1.2 s on large maps), start of a game with AIs (model: 1 s on 64x64, 22 s on OMAP14 with 4 AIs).
