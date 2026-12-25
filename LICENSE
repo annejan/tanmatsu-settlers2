@@ -1,54 +1,126 @@
-Heroes of Might and Magic II (fheroes2) for Tanmatsu
-====================================================
+The Settlers II (Return to the Roots) for Tanmatsu
+==================================================
 
-This app is built from fheroes2 (https://github.com/ihhub/fheroes2), a free
-recreation of the game engine of Heroes of Might and Magic II (New World
-Computing, 1996). It needs the data of the original game, which is not part
-of this app. The parts have these licences. LICENSES/ has every licence
-text; REUSE.toml and the SPDX header of each source file say which file is
-under which.
+This app is built from Return to the Roots
+(https://github.com/Return-To-The-Roots/s25client), a free engine for The
+Settlers II (Blue Byte, 1996). It needs the data of the original game, which
+is not part of this app. The parts have these licences. LICENSES/ has the
+licence texts; REUSE.toml and the SPDX header of each source file say which
+file is under which.
 
-The app as a whole is under the GNU General Public License, version 2 or
-later (LICENSES/GPL-2.0-or-later.txt), because fheroes2 is. Each part keeps
-its own licence. All of them allow this combination.
+The source of the engine and of the port is under the GNU General Public
+License, version 2 or later (LICENSES/GPL-2.0-or-later.txt). The app binary
+also has parts of ESP-IDF in it, which are under the Apache License 2.0.
+That licence goes together with version 3 of the GPL, not with version 2. So
+the binary as a whole is under the GNU General Public License, version 3 or
+later (LICENSES/GPL-3.0-or-later.txt). Each part keeps its own licence.
 
-1. fheroes2 (components/fheroes2/fheroes2, a git submodule) is copyright
-   the fheroes2 team and the Free Heroes2 Engine team, under the GNU General
-   Public License, version 2 or later (the header of each file). With it
-   comes:
-   - libsmacker (src/thirdparty/libsmacker), copyright (C) 2012-2020 Greg
-     Kennedy, under the GNU Lesser General Public License, version 2.1 or
-     later.
-   The file files/data/resurrection.h2d, which the player copies to the
-   card, is part of fheroes2 and not of this app: its art is under the
-   Creative Commons Attribution-ShareAlike 4.0 licence (fheroes2's
-   LICENSE-ART; LICENSES/CC-BY-SA-4.0.txt).
+1. Return to the Roots (components/s25rttr/s25client, a git submodule) is
+   copyright (C) 2005-2026 Settlers Freaks, under the GNU General Public
+   License, version 2 or later (the header of each file). iwTextfile.cpp is
+   also copyright (C) Nevik Rehnel. The build changes a copy of it:
+   components/s25rttr/overlay.py, patches and port/overlay have every
+   change. With it come, as submodules of their own:
+   - libendian, liblobby, libsiedler2, libutil and mygettext, copyright (C)
+     Settlers Freaks, under the same licence. Parts of mygettext
+     (LocaleInfo) are copyright (c) 2009-2011 Artyom Beilis (Tonkikh), and
+     span.hpp of libutil is copyright 2019-2023 Glen Joseph Fernandes, both
+     under the Boost Software License 1.0.
+   - kaguya (external/kaguya), copyright satoren, under the Boost Software
+     License 1.0.
 
-2. SDL 2.32.10 (components/fheroes2/SDL, a git submodule) is copyright (C)
-   1997-2025 Sam Lantinga, under the zlib licence. The app uses its header
-   files only.
+2. Boost 1.86.0 (components/boost, the part that the engine needs) is
+   copyright its authors, named in each file, under the Boost Software
+   License 1.0.
 
-3. zlib 1.2.13 (components/fheroes2/zlib, a git submodule) is copyright
-   (C) 1995-2022 Jean-loup Gailly and Mark Adler, under the zlib licence.
+3. Lua 5.3.6 (components/lua/lua, a git submodule) is copyright (C)
+   1994-2020 Lua.org, PUC-Rio, under the MIT licence.
 
-4. stb_vorbis (components/fheroes2/stb, a git submodule) is by Sean
-   Barrett, in the public domain or under the MIT licence, as the user
-   chooses. This app uses it under the MIT licence.
+4. bzip2 1.0.8 (components/bzip2/bzip2, a git submodule) is copyright (C)
+   1996-2019 Julian R Seward, under the bzip2 licence.
 
-5. tanmatsu-port-kit (port-kit, a git submodule) is copyright (c) 2026
-   Anne Jan Brouwer. The SPDX header of each of its files gives the
+5. stb_vorbis (components/s25rttr/stb, a git submodule) is copyright (c)
+   2017 Sean Barrett, in the public domain or under the MIT licence, as the
+   user chooses. This app uses it under the MIT licence.
+
+6. tanmatsu-port-kit (port-kit, a git submodule) is copyright (c) 2026 Anne
+   Jan Brouwer. Its USB input part (tpk_badge_hid) is also copyright (c)
+   2024-2025 chegewara, 2025 Badge.Team and 2022-2025 Espressif Systems
+   (Shanghai) CO LTD. The SPDX header of each of its files gives the
    licence: MIT, BSD-2-Clause, or Unlicense OR CC0-1.0.
 
-6. The Tanmatsu port (main, components/fheroes2/port, the build files and
-   tools) is copyright (c) 2026 Anne Jan Brouwer. The SPDX header of each
-   file gives its licence:
-   - GPL-2.0-or-later: the sound (port/fh_audio.cpp), the start-up glue
-     (port/fh_tanmatsu.cpp, port/fh_tanmatsu.h), main/main.c and the build
-     files of the engine component.
-   - MIT: the SDL 2 layer (port/sdl2_*.c, port/sdl2_tanmatsu.h,
-     port/usb_mouse.c, port/usb_mouse.h), from tanmatsu-fallout, and the
-     tools.
-   - CC0-1.0: the Makefile, the top CMakeLists.txt and main/idf_component.yml.
+7. The Tanmatsu port (main, components/s25rttr, host, the build files and
+   tools) is copyright (c) 2026 Anne Jan Brouwer. The files in
+   components/s25rttr/port/overlay that replace files of the engine are also
+   copyright (C) Settlers Freaks. The SPDX header of each file gives its
+   licence:
+   - GPL-2.0-or-later: nearly all of it.
+   - MIT: the USB mouse (port/badge/usb_mouse.c, usb_mouse.h) and some
+     tools; also the notes, the settings and the icons (REUSE.toml).
+   - CC0-1.0: the letters of the start screen (port/badge/s2_font.h, from
+     unscii-16 by Viznut, which is in the public domain), the Makefile, the
+     top CMakeLists.txt and main/idf_component.yml.
 
-Heroes of Might and Magic is a trademark of Ubisoft Entertainment. This
-port is not made, endorsed or supported by Ubisoft or by the fheroes2 team.
+8. The app binary also has these libraries in it. They are not in this
+   repository: the build gets them from ESP-IDF, its compiler and the
+   component registry (dependencies.lock has the versions).
+   - ESP-IDF v6.0.2 and the Espressif components usb, usb_host_hid and
+     esp_lcd_st7701: copyright (c) 2015-2026 Espressif Systems (Shanghai) CO
+     LTD, under the Apache License 2.0. ESP-IDF has parts by others in it:
+     - FreeRTOS, copyright (C) Amazon.com, Inc. or its affiliates, MIT.
+     - FatFs, copyright (C) 2022 ChaN, under its own licence of one
+       condition: source code keeps the notice.
+     - the TLSF allocator, copyright (c) 2006-2016 Matthew Conte,
+       BSD-3-Clause.
+     - the SD card driver, copyright (c) 2006 Uwe Stuehler, ISC.
+     - Mbed TLS, copyright The Mbed TLS Contributors, Apache-2.0 OR
+       GPL-2.0-or-later; used here under Apache-2.0.
+     - some string functions, copyright (c) 1994-2009 Red Hat, Inc. and (c)
+       2017 SiFive Inc., BSD-2-Clause.
+     See also "Copyrights and Licenses" in its documentation.
+   - picolibc, the C library: copyright Keith Packard, the Newlib Project
+     and others, under BSD licences and similar ones. The file
+     components/esp_libc/COPYING.picolibc of ESP-IDF has all of them.
+   - libstdc++ and libgcc: copyright (C) Free Software Foundation, Inc.,
+     under the GNU General Public License, version 3 or later, with the GCC
+     Runtime Library Exception 3.1 (LICENSES/GCC-exception-3.1.txt).
+   - badge-bsp: copyright (c) 2024-2026 Nicolai Electronics, (c) 2024-2026
+     Orange-Murker and (c) 2025 Rene Schickbauer, MIT.
+   - es8156, mipi_dsi_abstraction and tanmatsu_coprocessor: copyright (c)
+     2024-2026 Nicolai Electronics, MIT.
+   - bmi270: copyright (c) 2025 Nicolai Electronics and (c) 2023 Bosch
+     Sensortec GmbH, BSD-3-Clause.
+   - hid-host: copyright (c) 2026 Anne Jan Brouwer, MIT.
+
+Files on the SD card
+--------------------
+
+The app reads files that are not in it and not in this repository. Each
+player puts them on the card (README.md).
+
+- S2/, the data of The Settlers II, belongs to Ubisoft. Nobody may pass it
+  on. Each player takes it from an own copy of the game.
+- RTTR/, the files of Return to the Roots, made with tools/make-data.py
+  from the engine's submodule. Upstream says this about them (.reuse/dep5
+  and the file headers):
+  - pictures and fonts (assets), help texts (texte), terrain (gamedata),
+    sound.scs, the playlist and the translations (languages): copyright (C)
+    Settlers Freaks, GPL-2.0-or-later. tools/make-data.py changes the
+    pictures (8 bits a pixel, some smaller) and the font (Latin letters
+    only).
+  - music (MUSIC/SNG, 14 OGG files): copyright Settlers Freaks, CC0-1.0.
+    But they are recordings of the game's own music: they name "Siedler II"
+    as the artist, and all 14 have the number and the length (within 8
+    seconds) of a music file of the game. A licence for the recordings does
+    not cover the music itself, which is not Settlers Freaks' to give.
+  - campaigns: no licence is named, not in the files and not in
+    .reuse/dep5. Nearly all of the English text of the Roman campaign is
+    word for word that of the game.
+  The maps of Return to the Roots (MAPS) are not used.
+
+So this project does not pass on rttr.tgz, music.tgz or s2data.tgz, not in
+the repository, not with a release and not in the app repository.
+
+The Settlers is a trademark of Ubisoft Entertainment; Blue Byte is a part of
+Ubisoft. This port is not made, endorsed or supported by Ubisoft, Blue Byte
+or the Return to the Roots team.

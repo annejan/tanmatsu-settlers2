@@ -4,20 +4,27 @@
 #
 # Writes metadata/LICENSE, the licence file that goes into the app
 # repository package with the binary: the overview (LICENSE), then the full
-# text of every licence in LICENSES/. The GPL and the LGPL ask that their
-# text travel with the program.
-#   tools/mklicense.sh
+# text of every licence in LICENSES/. The GPL asks that its text travels with
+# the program, and most of the others ask for the same.
+#   tools/mklicense.sh        writes metadata/LICENSE
+#   tools/mklicense.sh -      prints it
 
 set -euo pipefail
+export LC_ALL=C  # the same order of the texts everywhere
 cd "$(dirname "$0")/.."
 
-out=metadata/LICENSE
-{
+text() {
     cat LICENSE
     for f in LICENSES/*.txt; do
         id=$(basename "$f" .txt)
         printf '\n\n==============================================================================\n%s\n==============================================================================\n\n' "$id"
         cat "$f"
     done
-} > "$out"
-echo "$out: $(wc -c < "$out") bytes"
+}
+
+if [ "${1:-}" = - ]; then
+    text
+else
+    text > metadata/LICENSE
+    echo "metadata/LICENSE: $(wc -c < metadata/LICENSE) bytes"
+fi

@@ -161,7 +161,7 @@ def main():
     tree = read_tree(args.source)
     for name in ("assets/base/fonts.lst", "sound.scs", PLAYLIST):
         if name not in tree:
-            sys.exit(f"{os.path.join(args.source, name)} is missing. Run: make submodules")
+            sys.exit(f"{os.path.join(args.source, name)} is missing. Run: git submodule update --init (see the README)")
     os.makedirs(args.output, exist_ok=True)
 
     data = {}

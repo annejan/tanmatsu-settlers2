@@ -1,10 +1,11 @@
 version = 1
 
-# fheroes2 for Tanmatsu. See LICENSE for the overview. Source files carry
-# their own SPDX headers; this file covers the rest.
+# The Settlers II (Return to the Roots) for Tanmatsu. See LICENSE for the
+# overview. Source files carry their own SPDX headers; this file covers the
+# rest.
 #
 # `reuse lint` checks this repository (tools/reuse-check.sh). The submodules
-# (components/fheroes2/fheroes2, SDL, zlib, stb and port-kit) are other
+# (s25client with its own submodules, stb, Lua, bzip2 and port-kit) are other
 # repositories, with their own licence files. `reuse lint` skips them. The
 # entries for them below say which licence the parts in the app binary have.
 #
@@ -21,6 +22,7 @@ path = [
     "README.md",
     "NOTES.md",
     "docs/**",
+    "tools/badge-tests/**",
     "REUSE.toml",
     ".gitmodules",
     ".gitignore",
@@ -35,9 +37,9 @@ SPDX-License-Identifier = "MIT"
 path = ["LICENSE", "metadata/LICENSE"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
-SPDX-License-Identifier = "GPL-2.0-or-later AND LGPL-2.1-or-later AND Zlib AND MIT AND BSD-2-Clause AND (MIT OR Unlicense) AND (Unlicense OR CC0-1.0) AND CC-BY-SA-4.0"
+SPDX-License-Identifier = "GPL-2.0-or-later AND BSL-1.0 AND MIT AND BSD-2-Clause AND BSD-3-Clause AND bzip2-1.0.6 AND ISC AND Apache-2.0 AND CC0-1.0 AND (GPL-3.0-or-later WITH GCC-exception-3.1) AND (MIT OR Unlicense) AND (Unlicense OR CC0-1.0)"
 
-# The icons are original art.
+# The icons are original art, drawn by tools/mkicon.py.
 [[annotations]]
 path = "metadata/icon*.png"
 precedence = "override"
@@ -51,39 +53,77 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
 SPDX-License-Identifier = "CC0-1.0"
 
-# The submodules. Only the parts that go into the app binary are listed.
-
-# fheroes2: GPL-2.0-or-later (the header of each file).
+# The port. Files that stand in for a file of the engine and have no header
+# of their own: based on the engine's file, so under its licence.
 [[annotations]]
-path = "components/fheroes2/fheroes2/src/**"
+path = "components/s25rttr/port/overlay/**"
 precedence = "closest"
-SPDX-FileCopyrightText = ["2019-2026 fheroes2 team", "2006-2013 Andrey Afletdinov and the Free Heroes2 Engine team"]
+SPDX-FileCopyrightText = ["2005-2026 Settlers Freaks <sf-team at siedler25.org>", "2026 Anne Jan Brouwer"]
 SPDX-License-Identifier = "GPL-2.0-or-later"
 
-# libsmacker: LGPL-2.1-or-later (smacker.h).
+# Boost 1.86.0, the files that the engine needs, unchanged. Each file names
+# its authors and the licence.
 [[annotations]]
-path = "components/fheroes2/fheroes2/src/thirdparty/libsmacker/**"
-precedence = "closest"
-SPDX-FileCopyrightText = "2012-2020 Greg Kennedy"
-SPDX-License-Identifier = "LGPL-2.1-or-later"
+path = "components/boost/boost_1_86_0/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The Boost authors, named in each file"
+SPDX-License-Identifier = "BSL-1.0"
 
-# SDL: zlib licence (LICENSE.txt). Headers only.
+# The list of those files.
 [[annotations]]
-path = "components/fheroes2/SDL/include/**"
-precedence = "closest"
-SPDX-FileCopyrightText = "1997-2025 Sam Lantinga"
-SPDX-License-Identifier = "Zlib"
+path = "components/boost/files.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
+SPDX-License-Identifier = "CC0-1.0"
 
-# zlib: zlib licence (zlib.h).
+# The submodules. Only the parts that go into the app binary are listed.
+
+# Return to the Roots and its libraries: GPL-2.0-or-later (the header of each
+# file).
 [[annotations]]
-path = "components/fheroes2/zlib/**"
+path = [
+    "components/s25rttr/s25client/libs/**",
+    "components/s25rttr/s25client/external/libendian/**",
+    "components/s25rttr/s25client/external/liblobby/**",
+    "components/s25rttr/s25client/external/libsiedler2/**",
+    "components/s25rttr/s25client/external/libutil/**",
+    "components/s25rttr/s25client/external/mygettext/**",
+]
 precedence = "closest"
-SPDX-FileCopyrightText = "1995-2022 Jean-loup Gailly and Mark Adler"
-SPDX-License-Identifier = "Zlib"
+SPDX-FileCopyrightText = "2005-2026 Settlers Freaks <sf-team at siedler25.org>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# span.hpp, from Boost 1.90: BSL-1.0 (its header).
+[[annotations]]
+path = "components/s25rttr/s25client/external/libutil/libs/common/include/s25util/span.hpp"
+precedence = "closest"
+SPDX-FileCopyrightText = "2019-2023 Glen Joseph Fernandes"
+SPDX-License-Identifier = "BSL-1.0"
+
+# kaguya: BSL-1.0 (LICENSE_1_0.txt).
+[[annotations]]
+path = "components/s25rttr/s25client/external/kaguya/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "satoren"
+SPDX-License-Identifier = "BSL-1.0"
 
 # stb_vorbis: public domain or MIT, the user's choice.
 [[annotations]]
-path = "components/fheroes2/stb/stb_vorbis.c"
+path = "components/s25rttr/stb/stb_vorbis.c"
 precedence = "closest"
-SPDX-FileCopyrightText = "2007-2021 Sean Barrett"
+SPDX-FileCopyrightText = "2017 Sean Barrett"
 SPDX-License-Identifier = "MIT OR Unlicense"
+
+# Lua: MIT (the end of lua.h).
+[[annotations]]
+path = "components/lua/lua/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "1994-2020 Lua.org, PUC-Rio"
+SPDX-License-Identifier = "MIT"
+
+# bzip2 and libbzip2: the bzip2 licence (LICENSE).
+[[annotations]]
+path = "components/bzip2/bzip2/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "1996-2019 Julian R Seward"
+SPDX-License-Identifier = "bzip2-1.0.6"

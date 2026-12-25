@@ -1,6 +1,6 @@
 import os,sys
-B='<scratch>/work/ui/src/'
-S='~/Projects/ref-settlers2/s25client/libs/s25main/'
+# ui-fixes.py <folder for the changed files> <s25client/libs/s25main>
+B,S=(a.rstrip('/')+'/' for a in sys.argv[1:3])
 P=[ # file, find, replace, exact count
 ('ingameWindows/iwAddons.cpp','Extent(700, 530)','Extent(700, 480)',1),
 ('ingameWindows/iwAIDebug.cpp','Extent(280, 515)','Extent(280, 480)',1),
